@@ -156,6 +156,33 @@ meal_favourites: [Spag bol, Curry, Stir fry]
 shopping_list: todo.shopping_list
 ```
 
+### Lists
+
+A Lists screen with one tab per list, shown when any of `notes`,
+`family_jobs` or `lists` is set. All three are ordinary `todo.*` lists
+(Local To-do works well), so a phone or an automation can add to them too.
+
+- **Notes** is a board of sticky notes in the writer's colour. Pick who it is
+  from and, optionally, "Just today": the note's due date is set to today and
+  it disappears tomorrow. Tap a note to remove it.
+- **Family jobs** are things anyone can do once. Ticking one asks who did it
+  and shows "Ben · 07:20" beside it, saved in the item's description. With
+  `reset_daily: true` jobs done on an earlier day open again each morning.
+- **Lists** (shopping, packing, anything) have big tick targets, an add box,
+  done items at the bottom and "Clear done".
+
+```yaml
+notes: todo.notes
+family_jobs:
+  entity: todo.family_jobs
+  reset_daily: true
+lists:
+  - todo.shopping_list
+  - entity: todo.packing
+    name: Holiday packing
+    icon: mdi:bag-suitcase-outline
+```
+
 ### Rewards
 
 TaskMate's catalogue for each child, with their balance against every cost.
@@ -236,7 +263,7 @@ people:
 | `tint` | `normal` | How strongly each person's colour fills their tiles: `soft`, `normal`, `bold` |
 | `palette` | `default` | Colours for people without a `color`: `default`, `earth`, `bright`, `pastel`, `colourblind` |
 | `family_name` | — | Header title. Shows today's date when empty |
-| `home` | `calendar` | Screen the card opens on and returns to: `today`, `calendar`, `tasks`, `meals`, `rewards` |
+| `home` | `calendar` | Screen the card opens on and returns to: `today`, `calendar`, `tasks`, `meals`, `lists`, `rewards` |
 | `calendar_view` | `schedule` | `schedule`, `three`, `week`, `month`, `day` or `agenda`. (Legacy `view:` still works: agenda→day, columns→schedule) |
 | `return_to_today` | `120` | Seconds idle before the card snaps back to the home screen and today. `0` disables |
 | `refresh_interval` | `300` | Seconds; minimum 60. One HTTP call per calendar per refresh |
@@ -254,6 +281,9 @@ people:
 | `meals_calendar` | — | A calendar whose events show as a meal pill at the top of each day, and the Meals screen |
 | `meal_slots` | all three | Which of `breakfast`, `lunch`, `dinner` the Meals screen shows |
 | `meal_favourites` | — | Meals offered as one-tap picks when planning |
+| `notes` | — | A `todo.*` list shown as a notes board on the Lists screen |
+| `family_jobs` | — | A `todo.*` list of shared jobs that record who did them. `{ entity, reset_daily: true }` reopens them each day |
+| `lists` | — | More `todo.*` lists for the Lists screen: an entity, or `{ entity, name, icon }` |
 | `shopping_list` | — | A `todo.*` list that "Add ingredients to shopping" writes to |
 | `day_badges` | — | Entities shown as chips under a day's heading. A calendar shows each event on the days it covers; any other entity shows on the date its state names |
 | `countdowns` | — | Days to go: `name` + `date` (`2026-12-25`, or `12-25` for every year), an entity whose state is a date, or a calendar (its next two events). Up to four show |
