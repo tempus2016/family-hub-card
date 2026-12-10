@@ -1,6 +1,6 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { shared, personStyle } from '../styles/theme.js';
-import { buildDays, hourRange, lanes, monthGrid, eventsOn } from '../data/calendar-grid.js';
+import { buildDays, hourRange, lanes, monthGrid, eventsOn, overlapsDay, startDaySegment } from '../data/calendar-grid.js';
 import { buildTimeline, linkPerson, nowLineIndex, collapseChores } from '../data/timeline.js';
 import { localParts, isSameLocalDay } from '../data/time.js';
 import { TickController, renderTick, renderBadge } from '../views/tick-controller.js';
@@ -147,8 +147,17 @@ export class FamilyHubCalendarScreen extends LitElement {
     return buildTimeline(people, linked);
   }
 
+  /**
+   * Rows for one day: every event that overlaps it. A multi-day event that
+   * began on an earlier day comes back as a per-day continuation row, sorted
+   * with the all-day rows so it stays out of the timed grid and the now-line.
+   */
   _rowsOn(timeline, day) {
-    const rows = timeline.filter((r) => isSameLocalDay(r.event.start, day.date, this.tz));
+    const rows = timeline
+      .filter((r) => overlapsDay(r.event, day.start, day.end))
+      .map((r) => (r.event.start < day.start ? { ...r, allDay: true, time: null, continues: true } : r));
+    // Stable sort: keeps the timeline's own order within each group.
+    rows.sort((a, b) => Number(b.allDay) - Number(a.allDay));
     return collapseChores(rows, { isToday: day.isToday });
   }
 
@@ -164,7 +173,7 @@ export class FamilyHubCalendarScreen extends LitElement {
   }
 
   _mealsOn(day) {
-    return (this.model?.meals || []).filter((e) => isSameLocalDay(e.start, day.date, this.tz));
+    return (this.model?.meals || []).filter((e) => overlapsDay(e, day.start, day.end));
   }
 
   _isTodayVisible() { return !this.offsetDays; }
@@ -189,8 +198,12 @@ export class FamilyHubCalendarScreen extends LitElement {
     </span>`;
   }
 
-  _range(event) {
+  /** "09:00 – 10:00"; on a later day of a timed event, its end only, or all day. */
+  _range(event, day = null) {
     if (event.allDay) return t(this.lang, 'all_day');
+    if (day && event.start < day.start) {
+      return event.end >= day.end ? t(this.lang, 'all_day') : `– ${this._fmt(event.end)}`;
+    }
     const end = event.end && +event.end !== +event.start ? ` – ${this._fmt(event.end)}` : '';
     return `${this._fmt(event.start)}${end}`;
   }
@@ -202,15 +215,15 @@ export class FamilyHubCalendarScreen extends LitElement {
     </div>`;
   }
 
-  _card(row, { showWhen = false } = {}) {
+  _card(row, { showWhen = false, day = null } = {}) {
     const { event, person, people, chore } = row;
     const open = this._expanded.has(event.id);
     const past = this._isTodayVisible() && !event.allDay && isSameLocalDay(event.start, this.now, this.tz) && event.end < this.now;
     return html`<div class="card ${past ? 'past' : ''} ${chore?.done ? 'done' : ''}" style=${this._style(person)}
         @click=${(e) => { if (!e.target.closest('button')) this._toggle(event.id); }}>
-      ${showWhen ? html`<div class="when">${this._range(event).split(' – ')[0]}</div>` : nothing}
+      ${showWhen ? html`<div class="when">${this._range(event, day).split(' – ')[0]}</div>` : nothing}
       <div class="t">${chore ? renderTick(this.ticks, person, chore, { inline: true }) : nothing}<span class="name">${event.summary}</span>${chore ? renderBadge(this.lang, chore, { inline: true }) : nothing}</div>
-      ${showWhen ? nothing : html`<div class="w">${this._range(event)}${event.location ? ` · ${event.location}` : ''}</div>`}
+      ${showWhen ? nothing : html`<div class="w">${this._range(event, day)}${event.location ? ` · ${event.location}` : ''}</div>`}
       ${this._avatars(people)}
       ${open ? this._detail(event) : nothing}
     </div>`;
@@ -238,7 +251,7 @@ export class FamilyHubCalendarScreen extends LitElement {
           ${this._dayHead(day)}
           <div class="count">${count}</div>
           ${this._mealsOn(day).map((m) => html`<div class="meal" style="--tint:var(--fh-surface)">${m.summary}</div>`)}
-          ${rows.map((r) => (r.kind === 'chores' ? this._chorePill(r) : this._card(r)))}
+          ${rows.map((r) => (r.kind === 'chores' ? this._chorePill(r) : this._card(r, { day })))}
         </div>`;
       })}
     </div>`;
@@ -249,7 +262,9 @@ export class FamilyHubCalendarScreen extends LitElement {
   _week() {
     const days = buildDays(this.now, this.tz, 7, this.startOffset);
     const timeline = this._timeline();
-    const all = timeline.map((r) => r.event);
+    // Only the start-day part of a timed event counts: its later days sit in
+    // the all-day strip, so an overnight shift must not stretch the gutter.
+    const all = timeline.map((r) => startDaySegment(r.event, this.tz));
     const { from, to } = hourRange(all, this.tz);
     const rows = (to - from) * 2;
     const minsFrom = (d) => { const p = localParts(d, this.tz); return (p.hour - from) * 60 + p.minute; };
@@ -269,7 +284,7 @@ export class FamilyHubCalendarScreen extends LitElement {
       ${days.map((d) => {
         const timed = this._rowsOn(timeline, d).filter((r) => !r.allDay && !r.kind);
         const byId = new Map(timed.map((r) => [r.event.id, r]));
-        const placed = lanes(timed.map((r) => r.event));
+        const placed = lanes(timed.map((r) => startDaySegment(r.event, this.tz)));
         return html`<div class="tcol ${d.isToday ? 'today' : ''}">
           ${placed.map(({ event, lane, lanes: n }) => {
             const r = byId.get(event.id);
@@ -279,7 +294,7 @@ export class FamilyHubCalendarScreen extends LitElement {
             return html`<div class="tev" style="${this._style(r.person)};top:${top}px;height:${h}px;left:${lane * w}%;width:calc(${w}% - 3px)"
                 @click=${(e) => { if (!e.target.closest('button')) this._toggle(event.id); }}>
               <b>${r.chore ? renderTick(this.ticks, r.person, r.chore, { inline: true }) : nothing}${event.summary}</b>
-              ${h > 40 ? this._range(event) : nothing}
+              ${h > 40 ? this._range(r.event) : nothing}
               ${this._expanded.has(event.id) && event.location ? html`<div>${event.location}</div>` : nothing}
               <span class="av sm" style=${this._style(r.person)}>${r.person.initials}</span>
             </div>`;
@@ -330,7 +345,7 @@ export class FamilyHubCalendarScreen extends LitElement {
     this._mealsOn(day).forEach((m) => out.push(html`<div class="meal" style="--tint:var(--fh-surface)">${m.summary}</div>`));
     rows.forEach((r, i) => {
       if (i === nowIdx) out.push(html`<div class="now"></div>`);
-      out.push(r.kind === 'chores' ? this._chorePill(r) : this._card(r, { showWhen: true }));
+      out.push(r.kind === 'chores' ? this._chorePill(r) : this._card(r, { showWhen: true, day }));
     });
     if (nowIdx === rows.length && rows.length) out.push(html`<div class="now"></div>`);
     return html`<div class="daylist">
