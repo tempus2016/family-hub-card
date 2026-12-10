@@ -330,6 +330,25 @@ Portuguese and German) and 12- or 24-hour time. Avatars come from the person's p
 a picture URL, or TaskMate's avatar. Fonts are Lora and Outfit (SIL OFL),
 embedded in the bundle.
 
+### Rail, my view and strip layout
+
+`screens` picks which screens the rail shows and in what order; Settings is
+always last. Listing a screen that has nothing to show (Meals without
+`meals_calendar`, say) is an error that says what it needs.
+
+```yaml
+screens: [today, tasks, calendar, meals]   # Rewards and House hidden
+```
+
+**My view.** Give a person `user:` (their Home Assistant user name or id) and,
+when that user opens the dashboard on their phone, their column, card and
+events come first and Today greets them by name. The wall tablet's own login
+matches nobody, so it keeps the family view. `my_view: false` turns it off.
+
+**Strip.** `layout: strip` drops the rail, header and screens for one compact
+row per person: who they are, what is on now or next, and their chores done.
+It fits a phone dashboard beside other cards.
+
 ### Wallpaper and photo frame
 
 `wallpaper` puts a picture or gradient behind the board, with the rail and
@@ -423,6 +442,9 @@ people:
 | `taskmate_chores` | — | TaskMate's chores sensor: completed-today rows, approval state, chore icons, stars and which chores need a note, photo or count |
 | `taskmate_activity` | `sensor.taskmate_activity` | TaskMate's activity sensor, for the week dots. Found automatically when `taskmate_chores` is set |
 | `sound` | `false` | A short sound on each tick and when a column is all done. Also a per-device setting |
+| `screens` | all that apply | Which screens the rail shows, in order: `today`, `calendar`, `tasks`, `meals`, `lists`, `house`, `rewards`. Settings is always last |
+| `layout` | `full` | `strip` for one compact row per person, no rail |
+| `my_view` | `true` | Put the signed-in person first when a person's `user:` matches the Home Assistant login |
 | `vote` | — | A to-do list for the family vote on Lists. A `todo.*` entity or `{ entity, name }` |
 | `wallpaper` | — | A picture URL, gradient, `image.*`/`camera.*` entity or `media-source://` picture behind the board. See Wallpaper and photo frame |
 | `ambient` | — | Photo frame after a quiet spell: `after`, `photos`, `interval`, `dim_start`, `dim_end`, `dim` |
@@ -451,6 +473,7 @@ people:
 | `people[].points` | — | A points sensor, shown as a balance beside the person, with their streak when TaskMate reports one |
 | `people[].person` | — | A `person.*` entity whose photo becomes the avatar |
 | `people[].picture` | — | A picture URL for the avatar, overriding everything else |
+| `people[].user` | — | The Home Assistant user (name or id) who is this person, for my view |
 
 Overdue chores are marked in red.
 

@@ -22,6 +22,7 @@ export class FamilyHubTodayScreen extends LitElement {
     countdowns: { attribute: false },
     review: { attribute: false },
     turns: { attribute: false },
+    me: { attribute: false },
     leaveBy: { attribute: false },
     hass: { attribute: false },
   };
@@ -45,6 +46,7 @@ export class FamilyHubTodayScreen extends LitElement {
       .allday { display: flex; flex-wrap: wrap; gap: 6px; }
       .allday span { background: var(--tint); border-radius: var(--fh-round, 999px); padding: 3px 10px; font-size: 12.5px; }
       .side { display: grid; gap: 10px; }
+      .pcol.me { outline: 3px solid var(--pc); outline-offset: -3px; }
       .box { background: var(--fh-surface); border-radius: var(--fh-radius-s); padding: 12px 14px; outline: var(--fh-edge, none); outline-offset: -1px; }
       .box .lab { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--fh-text-3); }
       .box .lab ha-icon { --mdc-icon-size: 16px; }
@@ -133,10 +135,10 @@ export class FamilyHubTodayScreen extends LitElement {
   _person({ person: p, current, next, allDay, left, total }, now) {
     const first = current || next[0];
     const then = current ? next[0] : next[1];
-    return html`<button class="pcol" style=${personStyle(p.color, this.scheme)} data-person=${p.id} @click=${() => this._open(p.id)}>
+    return html`<button class="pcol ${p.id === this.me ? 'me' : ''}" style=${personStyle(p.color, this.scheme)} data-person=${p.id} @click=${() => this._open(p.id)}>
       <div class="who">
         <span class="av">${p.picture ? html`<img src=${p.picture} alt="" />` : p.icon ? html`<ha-icon icon=${p.icon}></ha-icon>` : p.initials}</span>
-        <span class="nm">${p.name}</span>
+        <span class="nm">${p.id === this.me ? t(this.lang, 'hi_name', { name: p.name }) : p.name}</span>
         ${this._where(p)}
         ${total ? html`<span class="left ${left ? '' : 'done'}">${left ? t(this.lang, 'n_left', { n: left }) : t(this.lang, 'all_done')}</span>` : nothing}
       </div>
