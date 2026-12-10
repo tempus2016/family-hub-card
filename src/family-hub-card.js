@@ -1,8 +1,10 @@
 import { LitElement, html, css, nothing } from 'lit';
-import { tokens, shared, personStyle, ensureFonts } from './styles/theme.js';
+import {
+  tokens, shared, personStyle, ensureFonts, resolveTheme, palette, themeKey, hostVars, haTheme, setHaTheme, isNight,
+} from './styles/theme.js';
 import { normaliseConfig } from './data/config.js';
 import { HubData } from './data/hub-data.js';
-import { msUntilNextMinute } from './data/time.js';
+import { msUntilNextMinute, localParts } from './data/time.js';
 import { weekStartOffset, monthStartOffset, monthGrid } from './data/calendar-grid.js';
 import { effectiveSettings, saveSettings } from './data/settings.js';
 import { t, pickLanguage } from './i18n.js';
@@ -40,19 +42,19 @@ const RAIL_ICONS = {
   settings: 'mdi:cog-outline',
 };
 
+function prefersLight() {
+  if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+  return window.matchMedia('(prefers-color-scheme: light)').matches;
+}
+
 /**
- * Which palette to paint. `auto` follows Home Assistant's own dark-mode flag,
- * falling back to the OS preference before hass has arrived. `dark` and `light`
- * pin it — a wall tablet often wants to stay dark regardless of the dashboard.
+ * Light or dark: the base brightness of the theme that would be painted.
+ * Kept for callers that only care which way round the page is.
  */
 export function resolveScheme(hass, configTheme) {
-  if (configTheme === 'dark' || configTheme === 'light') return configTheme;
-  const haDark = hass?.themes?.darkMode;
-  if (typeof haDark === 'boolean') return haDark ? 'dark' : 'light';
-  if (typeof window !== 'undefined' && window.matchMedia) {
-    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-  }
-  return 'dark';
+  const id = resolveTheme({ theme: configTheme, darkMode: hass?.themes?.darkMode, prefersLight: prefersLight() });
+  if (id === 'ha') return hass?.themes?.darkMode ? 'dark' : 'light';
+  return palette(id).base;
 }
 
 export function resolveSubtitle(hass, subtitle) {
@@ -78,15 +80,15 @@ class FamilyHubCard extends LitElement {
     shared,
     css`
       ha-card { background: var(--fh-page); color: var(--fh-text); border: none; border-radius: var(--fh-radius); overflow: hidden; font-family: var(--fh-sans); }
-      .app { display: grid; grid-template-columns: 68px 1fr; min-height: 480px; }
+      .app { display: grid; grid-template-columns: 68px 1fr; min-height: 480px; zoom: var(--fh-zoom, 1); }
       .app[data-narrow='true'] { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
 
       /* rail */
       /* Sticky so Settings stays reachable while a long screen scrolls. */
       .rail { background: var(--fh-rail); display: flex; flex-direction: column; padding: 10px 6px; gap: 4px; position: sticky; top: 0; align-self: start; max-height: 100vh; min-height: 100%; }
-      .rail .logo { height: 48px; display: grid; place-items: center; font-family: var(--fh-serif); font-size: 24px; color: var(--fh-text-2); margin-bottom: 8px; }
+      .rail .logo { height: 48px; display: grid; place-items: center; font-family: var(--fh-serif); font-size: 24px; color: var(--fh-rail-text, var(--fh-text-2)); margin-bottom: 8px; }
       .rail .spacer { flex: 1; }
-      .rail button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px 8px; border-radius: 12px; color: var(--fh-text-2); font-size: 10.5px; min-height: 56px; }
+      .rail button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px 8px; border-radius: var(--fh-radius-s); color: var(--fh-rail-text, var(--fh-text-2)); font-size: 10.5px; min-height: 56px; }
       .rail button ha-icon { --mdc-icon-size: 22px; }
       .rail button.on { background: var(--fh-rail-on); color: var(--fh-text); box-shadow: var(--fh-shadow); }
       .app[data-narrow='true'] .rail { order: 2; flex-direction: row; padding: 6px 8px; justify-content: space-around; position: sticky; top: auto; bottom: 0; min-height: 0; align-self: stretch; }
@@ -171,12 +173,41 @@ class FamilyHubCard extends LitElement {
     this._settings = effectiveSettings(this._storage, this._config);
   }
 
+  /**
+   * Paints the theme: which one applies now (night theme included), its
+   * colour tokens and the appearance settings, as inline custom properties
+   * on the host. `data-scheme` stays `light` or `dark` for anything keyed on
+   * brightness alone; `data-theme` names the theme.
+   */
   _applyScheme() {
-    const scheme = resolveScheme(this._hass, this._settings?.theme || this._config?.theme);
-    if (this.dataset.scheme !== scheme) {
-      this.dataset.scheme = scheme;
-      this.requestUpdate();
+    const s = this._settings || {};
+    const c = this._config || {};
+    const darkMode = this._hass?.themes?.darkMode;
+    const tz = this._hass?.config?.time_zone || 'UTC';
+    const nightTheme = s.nightTheme ?? c.nightTheme;
+    let night = false;
+    if (nightTheme && nightTheme !== 'off') {
+      const { hour, minute } = localParts(new Date(), tz);
+      night = isNight({
+        start: c.nightStart, end: c.nightEnd,
+        sunState: this._hass?.states?.['sun.sun']?.state, nowMinutes: hour * 60 + minute,
+      });
     }
+    const id = resolveTheme({ theme: s.theme || c.theme, darkMode, prefersLight: prefersLight(), night, nightTheme });
+    if (id === 'ha' && typeof getComputedStyle === 'function') {
+      const style = getComputedStyle(this);
+      setHaTheme(haTheme((name) => style.getPropertyValue(name), Boolean(darkMode)));
+    }
+    const key = themeKey(id, s.tint || c.tint);
+    const vars = hostVars(key, { font: s.font || c.font, corners: s.corners || c.corners, textSize: s.textSize || c.textSize });
+    const sig = JSON.stringify([key, vars]);
+    if (sig === this._themeSig) return;
+    this._themeSig = sig;
+    this._themeKey = key;
+    for (const [name, value] of Object.entries(vars)) this.style.setProperty(name, value);
+    this.dataset.scheme = palette(key).base;
+    this.dataset.theme = id;
+    this.requestUpdate();
   }
 
   connectedCallback() {
@@ -212,6 +243,8 @@ class FamilyHubCard extends LitElement {
       this._tick = Date.now();
       // The week's start moves at midnight; the setters are no-ops otherwise.
       this._syncWindow();
+      // A night theme switches on the minute, not only when hass next changes.
+      this._applyScheme();
       this._scheduleTick();
     }, msUntilNextMinute(new Date()));
   }
@@ -319,7 +352,7 @@ class FamilyHubCard extends LitElement {
     const { key, value } = e.detail;
     saveSettings(this._storage, this._config, { [key]: value });
     this._loadSettings();
-    if (key === 'theme') this._applyScheme();
+    this._applyScheme();
     if (key === 'calendarView') this._calView = this._settings.calendarView;
     this.requestUpdate();
   }
@@ -339,7 +372,7 @@ class FamilyHubCard extends LitElement {
       this._timerFor = { personId, choreId };
       this.renderRoot.querySelector('family-hub-timer-sheet')?.show({
         personName: person.name,
-        personStyle: personStyle(person.color, this.dataset.scheme || 'light'),
+        personStyle: personStyle(person.color, this._themeKey || 'light'),
         task,
       });
       this._armReturn();
@@ -349,7 +382,7 @@ class FamilyHubCard extends LitElement {
     const sheet = this.renderRoot.querySelector('family-hub-submit-sheet');
     sheet?.show({
       personName: person.name,
-      personStyle: personStyle(person.color, this.dataset.scheme || 'light'),
+      personStyle: personStyle(person.color, this._themeKey || 'light'),
       task,
       upload: async (blob) => uploadPhoto(this._hass, await shrinkImage(blob)),
     });
@@ -420,7 +453,7 @@ class FamilyHubCard extends LitElement {
     const lang = pickLanguage(this._hass);
     const locale = this._hass.locale;
     const tz = this._tz;
-    const scheme = this.dataset.scheme || 'light';
+    const scheme = this._themeKey || 'light';
     const subtitle = resolveSubtitle(this._hass, this._config.header.subtitle);
     const full = this._hub.model;
     const visiblePeople = full.people.filter((p) => !this._hidden.has(p.id));

@@ -6,7 +6,10 @@
  * the same card on two devices can differ.
  */
 
-const OVERRIDABLE = ['theme', 'home', 'calendarView', 'hideCompleted'];
+export const OVERRIDABLE = [
+  'theme', 'nightTheme', 'font', 'corners', 'textSize', 'tint',
+  'home', 'calendarView', 'hideCompleted',
+];
 
 export function cardKey(config) {
   const names = (config.people || []).map((p) => String(p.name || '').trim().toLowerCase()).join('|');

@@ -1,5 +1,12 @@
 import { LitElement, html, css, nothing } from 'lit';
-import { PALETTE } from '../data/config.js';
+import { PALETTE, PALETTES } from '../data/config.js';
+import { THEME_IDS, FONTS, CORNERS, TEXT_SIZES } from '../styles/theme.js';
+
+const THEME_LABELS = {
+  auto: 'Auto (follow Home Assistant)', ha: 'Home Assistant theme', light: 'Skylight', dark: 'Skylight Dark',
+  paper: 'Paper', fjord: 'Fjord', forest: 'Forest', candy: 'Candy', chalkboard: 'Chalkboard',
+  sunset: 'Sunset', midnight: 'Midnight', high_contrast: 'High contrast',
+};
 import { detectPeople } from './autodetect.js';
 import { probeCalendars } from './calendar-probe.js';
 
@@ -250,10 +257,40 @@ export class FamilyHubCardEditor extends LitElement {
           </select>
         </label>
         <label>Theme
-          <select @change=${(e) => this._setCard('theme', e.target.value)}>
-            ${['auto', 'dark', 'light'].map(
-              (v) => html`<option value=${v} ?selected=${(c.theme || 'auto') === v}>${v}</option>`,
+          <select @change=${(e) => this._setCard('theme', e.target.value === 'auto' ? '' : e.target.value)}>
+            ${['auto', 'ha', ...THEME_IDS].map(
+              (v) => html`<option value=${v} ?selected=${(c.theme || 'auto') === v}>${THEME_LABELS[v] || v}</option>`,
             )}
+          </select>
+        </label>
+        <label>Night theme
+          <select @change=${(e) => this._setCard('night_theme', e.target.value)}>
+            <option value="">None</option>
+            ${THEME_IDS.map(
+              (v) => html`<option value=${v} ?selected=${c.night_theme === v}>${THEME_LABELS[v] || v}</option>`,
+            )}
+          </select>
+        </label>
+        <label>Person colours
+          <select @change=${(e) => this._setCard('palette', e.target.value === 'default' ? '' : e.target.value)}>
+            ${Object.keys(PALETTES).map(
+              (v) => html`<option value=${v} ?selected=${(c.palette || 'default') === v}>${v}</option>`,
+            )}
+          </select>
+        </label>
+        <label>Type
+          <select @change=${(e) => this._setCard('font', e.target.value === 'classic' ? '' : e.target.value)}>
+            ${Object.keys(FONTS).map((v) => html`<option value=${v} ?selected=${(c.font || 'classic') === v}>${v}</option>`)}
+          </select>
+        </label>
+        <label>Corners
+          <select @change=${(e) => this._setCard('corners', e.target.value === 'round' ? '' : e.target.value)}>
+            ${Object.keys(CORNERS).map((v) => html`<option value=${v} ?selected=${(c.corners || 'round') === v}>${v}</option>`)}
+          </select>
+        </label>
+        <label>Text size
+          <select @change=${(e) => this._setCard('text_size', e.target.value === 'normal' ? '' : e.target.value)}>
+            ${Object.keys(TEXT_SIZES).map((v) => html`<option value=${v} ?selected=${(c.text_size || 'normal') === v}>${v}</option>`)}
           </select>
         </label>
         <label>Chores shown

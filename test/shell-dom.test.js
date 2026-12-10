@@ -102,6 +102,33 @@ describe('theme', () => {
   });
 });
 
+describe('named themes', () => {
+  it('paints a named theme from the settings tiles and keeps data-scheme as its base', async () => {
+    const el = await mount(base, makeHass({ themes: { darkMode: false } }));
+    $(el, '.rail button[data-screen="settings"]').click();
+    await el.updateComplete;
+    const settings = $(el, 'family-hub-settings-screen');
+    await settings.updateComplete;
+    settings.shadowRoot.querySelector('button[data-key="theme"][data-value="chalkboard"]').click();
+    await el.updateComplete;
+    expect(el.dataset.theme).toBe('chalkboard');
+    expect(el.dataset.scheme).toBe('dark');
+    expect(el.style.getPropertyValue('--fh-page')).toBe('#22302b');
+    settings.shadowRoot.querySelector('button[data-key="corners"][data-value="square"]').click();
+    await el.updateComplete;
+    expect(el.style.getPropertyValue('--fh-round')).toBe('6px');
+  });
+
+  it('uses the night theme when sun.sun is below the horizon', async () => {
+    const hass = makeHass();
+    hass.states['sun.sun'] = { state: 'below_horizon', attributes: {} };
+    const el = await mount({ ...base, theme: 'paper', night_theme: 'midnight' }, hass);
+    expect(el.dataset.theme).toBe('midnight');
+    el.hass = { ...hass, states: { ...hass.states, 'sun.sun': { state: 'above_horizon', attributes: {} } } };
+    expect(el.dataset.theme).toBe('paper');
+  });
+});
+
 describe('idle return', () => {
   it('goes back to the home screen and today after the return window', async () => {
     const el = await mount({ ...base, return_to_today: 10 });
