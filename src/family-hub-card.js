@@ -16,6 +16,10 @@ import { countdownItems } from './data/countdowns.js';
 import './screens/today-screen.js';
 import './screens/meals-screen.js';
 import './screens/lists-screen.js';
+import './screens/house-screen.js';
+import './screens/kitchen-timers.js';
+import { chipActive, chipLabel, bannerText, bannerKey } from './data/status.js';
+import { whereIs } from './data/presence.js';
 import { favourites, mealFields } from './data/meals.js';
 import { canDelete, deleteEvent } from './add/event-edit.js';
 import { createEvent } from './add/add-controller.js';
@@ -52,6 +56,7 @@ const RAIL_ICONS = {
   tasks: 'mdi:check',
   meals: 'mdi:silverware-fork-knife',
   lists: 'mdi:format-list-checks',
+  house: 'mdi:home-lightning-bolt-outline',
   rewards: 'mdi:star-outline',
   settings: 'mdi:cog-outline',
 };
@@ -126,6 +131,16 @@ class FamilyHubCard extends LitElement {
       .pill.sel { position: relative; }
       .pill.sel::after { content: '⌄'; position: absolute; right: 14px; top: 8px; pointer-events: none; }
       .filters { display: flex; gap: 6px; }
+      .filters .av { position: relative; }
+      .filters .av .pd { position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--fh-page); background: var(--fh-text-3); }
+      .filters .av .pd.home { background: var(--fh-ok); }
+      .chips { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+      .chips .chip { display: inline-flex; align-items: center; gap: 6px; background: color-mix(in srgb, var(--cc, var(--fh-text-2)) 16%, var(--fh-page)); color: var(--fh-text); border-radius: var(--fh-round, 999px); padding: 5px 12px; font-size: 13.5px; font-weight: 500; }
+      .chips .chip ha-icon { --mdc-icon-size: 16px; color: var(--cc, var(--fh-text-2)); }
+      .banner { display: flex; align-items: center; gap: 12px; margin: 0 24px 6px; padding: 12px 16px; border-radius: var(--fh-radius-s); background: color-mix(in srgb, var(--bc, var(--fh-today)) 16%, var(--fh-page)); border-left: 4px solid var(--bc, var(--fh-today)); font-size: 16px; font-weight: 600; }
+      .banner ha-icon { color: var(--bc, var(--fh-today)); }
+      .banner span { flex: 1; }
+      .banner button { border: none; font: inherit; font-size: 14px; font-weight: 600; background: none; color: var(--fh-text-2); cursor: pointer; min-height: 40px; padding: 0 10px; }
       .filters .av { cursor: pointer; box-shadow: 0 0 0 2px var(--fh-page); }
 
       .screen { flex: 1; min-height: 0; padding: 6px 24px 90px; position: relative; }
@@ -534,7 +549,7 @@ class FamilyHubCard extends LitElement {
               <div class="tools">
                 ${screen === 'calendar' || screen === 'tasks' ? html`<div class="filters">
                   ${filterable.map((p) => html`<button class="av ${this._hidden.has(p.id) ? 'off' : ''}" data-person=${p.id} title=${p.name}
-                      style=${personStyle(p.color, scheme)} @click=${() => this._toggleFilter(p.id)}>${p.picture ? html`<img src=${p.picture} alt="" />` : p.initials}</button>`)}
+                      style=${personStyle(p.color, scheme)} @click=${() => this._toggleFilter(p.id)}>${p.picture ? html`<img src=${p.picture} alt="" />` : p.initials}${this._presenceDot(p)}</button>`)}
                 </div>` : nothing}
                 ${screen === 'calendar' ? html`<label class="pill sel"><select .value=${this._calView} @change=${(e) => this._setCalView(e.target.value)}>
                   ${CALENDAR_VIEWS.map((v) => html`<option value=${v} ?selected=${v === this._calView}>${t(lang, v)}</option>`)}
@@ -543,9 +558,12 @@ class FamilyHubCard extends LitElement {
                   <button class="pill icon" aria-label=${t(lang, 'previous')} @click=${() => this._page(-1)}>‹</button>
                   <button class="pill" @click=${() => this._today()}>${t(lang, 'today')}</button>
                   <button class="pill icon" aria-label=${t(lang, 'next_page')} @click=${() => this._page(1)}>›</button>` : nothing}
+                ${this._config.timers ? html`<family-hub-kitchen-timers .hass=${this._hass} .timers=${this._config.timers} .lang=${lang}></family-hub-kitchen-timers>` : nothing}
               </div>
               ${subtitle ? html`<div class="sub">${subtitle}</div>` : nothing}
+              ${this._chips()}
             </header>
+            ${this._banner(lang)}
             <div class="screen">
               ${full.staleSince ? html`<div class="stale">${t(lang, 'last_updated', { time: formatTime(full.staleSince, locale, tz) })}</div>` : nothing}
               ${this._renderScreen(screen, model, now, lang, locale, tz, scheme)}
@@ -604,6 +622,33 @@ class FamilyHubCard extends LitElement {
     this._afterInteraction();
   }
 
+  _presenceDot(p) {
+    if (!p.person) return nothing;
+    const w = whereIs(this._hass, p.person);
+    return w.known ? html`<span class="pd ${w.home ? 'home' : ''}" title=${w.home ? '' : w.zone || ''}></span>` : nothing;
+  }
+
+  _chips() {
+    const on = (this._config.header.chips || []).filter((c) => chipActive(c, this._hass));
+    if (!on.length) return nothing;
+    return html`<div class="chips">${on.map((c) => html`<span class="chip" style=${c.color ? `--cc:${c.color}` : ''}>
+      ${c.icon || this._hass.states[c.entity]?.attributes?.icon ? html`<ha-icon icon=${c.icon || this._hass.states[c.entity].attributes.icon}></ha-icon>` : nothing}${chipLabel(c, this._hass)}</span>`)}</div>`;
+  }
+
+  /** One dismissible banner; dismissing lasts on this device until the entity changes. */
+  _banner(lang) {
+    const b = this._config.header.banner;
+    if (!b || !chipActive(b, this._hass)) return nothing;
+    const key = bannerKey(b, this._hass);
+    let dismissed = null;
+    try { dismissed = window.localStorage.getItem('family-hub-banner'); } catch { /* private mode */ }
+    if (dismissed === key) return nothing;
+    return html`<div class="banner" role="status" style=${b.color ? `--bc:${b.color}` : ''}>
+      <ha-icon icon=${b.icon || 'mdi:alert-circle-outline'}></ha-icon><span>${bannerText(b, this._hass)}</span>
+      <button @click=${() => { try { window.localStorage.setItem('family-hub-banner', key); } catch { /* private mode */ } this.requestUpdate(); }}>${t(lang, 'dismiss')}</button>
+    </div>`;
+  }
+
   _railButton(s, current, lang) {
     return html`<button class=${s === current ? 'on' : ''} data-screen=${s} @click=${() => this._setScreen(s)}>
       <ha-icon icon=${RAIL_ICONS[s]}></ha-icon>${t(lang, s)}
@@ -646,6 +691,12 @@ class FamilyHubCard extends LitElement {
           .now=${now} .tz=${tz} .lang=${lang} .locale=${locale} .scheme=${scheme}
           @interaction=${() => this._afterInteraction()}
         ></family-hub-lists-screen>`;
+      case 'house':
+        return html`<family-hub-house-screen
+          .hass=${this._hass} .buttons=${this._config.buttons}
+          .people=${this._config.people.filter((p) => !p.hidden && !p.shared)} .lang=${lang} .scheme=${scheme}
+          @interaction=${() => this._afterInteraction()}
+        ></family-hub-house-screen>`;
       case 'rewards':
         return html`<family-hub-rewards-screen
           .hass=${this._hass} .model=${model} .rewardsEntity=${this._config.taskmateRewards}
