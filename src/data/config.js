@@ -1,4 +1,6 @@
 import { THEME_IDS, FONTS, CORNERS, TEXT_SIZES, TINT_SCALE } from '../styles/theme.js';
+import { normaliseBadges } from './badges.js';
+import { normaliseCountdowns } from './countdowns.js';
 
 export const PALETTE = [
   '#4A9EFF', '#FF4A87', '#FFB84A', '#4ADE80',
@@ -22,7 +24,7 @@ export const SHARED_COLOR = '#9AA3B8';
 export const SHARED_ID = 'family';
 
 const VIEWS = ['agenda', 'columns', 'week'];
-const CALENDAR_VIEWS = ['schedule', 'week', 'month', 'day'];
+export const CALENDAR_VIEWS = ['schedule', 'three', 'week', 'month', 'day', 'agenda'];
 // What the old single `view` meant, now that the calendar has its own picker.
 const LEGACY_VIEW = { agenda: 'day', week: 'week', columns: 'schedule' };
 const HOMES = ['today', 'calendar', 'tasks', 'rewards'];
@@ -182,6 +184,19 @@ export function normaliseConfig(raw) {
     });
   }
 
+  // Badge calendars ride along as hidden people, like meals, so they share
+  // the fetch, the window and the failure handling.
+  const dayBadges = normaliseBadges(cfg.day_badges);
+  for (const b of dayBadges.filter((x) => x.calendar)) {
+    people.push({
+      id: b.id, name: b.name || b.entity, color: b.color || SHARED_COLOR, initials: 'B', calendars: [b.entity],
+      todo: null, points: null, picture: null, person: null, shared: true, hidden: true, badge: b.id,
+    });
+  }
+  const countdowns = normaliseCountdowns(cfg.countdowns);
+  if (cfg.event_icons != null && typeof cfg.event_icons !== 'boolean' && (typeof cfg.event_icons !== 'object' || Array.isArray(cfg.event_icons))) {
+    throw new Error('family-hub-card: `event_icons` must be true, false, or a map of word: icon');
+  }
 
   // Events from these calendars are chores, which live on the Tasks screen;
   // the calendar shows them as one "n chores" pill per person per day rather
@@ -229,6 +244,10 @@ export function normaliseConfig(raw) {
     // completed items, so it is unaffected.
     maxCompleted: cfg.max_completed === 0 ? 0 : Math.max(0, Number(cfg.max_completed ?? 3)),
     taskmateChores: cfg.taskmate_chores || null,
+    dayBadges,
+    countdowns,
+    countdownCalendars: countdowns.filter((c) => c.calendar).map((c) => c.entity),
+    eventIcons: cfg.event_icons === false ? false : (cfg.event_icons && typeof cfg.event_icons === 'object' ? cfg.event_icons : true),
     // TaskMate's activity sensor, for the week dots. When only the chores
     // sensor is set the card looks for TaskMate's default activity entity.
     taskmateActivity: cfg.taskmate_activity || null,

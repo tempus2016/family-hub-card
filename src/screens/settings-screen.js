@@ -1,4 +1,5 @@
 import { LitElement, html, css } from 'lit';
+import { CALENDAR_VIEWS } from '../data/config.js';
 import { shared, THEME_IDS, palette, tint } from '../styles/theme.js';
 import { OVERRIDABLE } from '../data/settings.js';
 import { t } from '../i18n.js';
@@ -109,7 +110,7 @@ export class FamilyHubSettingsScreen extends LitElement {
       </div>
       <div class="set">
         <h3>${t(lang, 'calendar_view')}</h3>
-        ${this._seg('calendarView', [['schedule', t(lang, 'schedule')], ['week', t(lang, 'week')], ['month', t(lang, 'month')], ['day', t(lang, 'day')]], s.calendarView)}
+        ${this._seg('calendarView', CALENDAR_VIEWS.map((v) => [v, t(lang, v)]), s.calendarView)}
       </div>
       <div class="set">
         <h3>${t(lang, 'hide_completed')}</h3>

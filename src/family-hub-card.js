@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import {
   tokens, shared, personStyle, ensureFonts, resolveTheme, palette, themeKey, hostVars, haTheme, setHaTheme, isNight,
 } from './styles/theme.js';
-import { normaliseConfig } from './data/config.js';
+import { normaliseConfig, CALENDAR_VIEWS } from './data/config.js';
 import { HubData } from './data/hub-data.js';
 import { msUntilNextMinute, localParts } from './data/time.js';
 import { weekStartOffset, monthStartOffset, monthGrid } from './data/calendar-grid.js';
@@ -11,6 +11,8 @@ import { t, pickLanguage } from './i18n.js';
 import { recentDays } from './data/activity.js';
 import { playTick, playDone } from './data/sound.js';
 import { formatTime, formatDate } from './format.js';
+import { subscribeForecast, forecastByDay } from './data/forecast.js';
+import { countdownItems } from './data/countdowns.js';
 import './screens/today-screen.js';
 import './screens/calendar-screen.js';
 import './screens/tasks-screen.js';
@@ -147,12 +149,29 @@ class FamilyHubCard extends LitElement {
     this._applyScheme();
     this._hub?.stop();
     this._hub = null;
+    this._stopForecast();
+  }
+
+  /** Daily forecast for the calendar's day headings, from the header's weather entity. */
+  _startForecast() {
+    const id = this._config?.header?.weather;
+    if (this._forecastUnsub || !id || !this._hass?.connection || !this.isConnected) return;
+    this._forecastUnsub = subscribeForecast(this._hass, id, (list) => {
+      this._forecast = forecastByDay(list, this._tz);
+      this.requestUpdate();
+    });
+  }
+
+  _stopForecast() {
+    this._forecastUnsub?.();
+    this._forecastUnsub = null;
   }
 
   set hass(hass) {
     const prev = this._hass;
     this._hass = hass;
     this._applyScheme();
+    this._startForecast();
     if (this._hub) this._hub.hassChanged(prev);
     if (!this._hub && this._config) {
       this._hub = new HubData({
@@ -229,6 +248,7 @@ class FamilyHubCard extends LitElement {
     // card, a popup or a dragged section is re-attached without setConfig, so
     // the timers have to come back here.
     if (this._hub) { this._hub.start(); this._hub.refresh(); }
+    this._startForecast();
   }
 
   disconnectedCallback() {
@@ -238,6 +258,7 @@ class FamilyHubCard extends LitElement {
     clearTimeout(this._returnTimer);
     window.removeEventListener('online', this._onOnline);
     this._hub?.stop();
+    this._stopForecast();
   }
 
   // One timer aligned to the minute boundary, not a one-second interval — this
@@ -267,7 +288,9 @@ class FamilyHubCard extends LitElement {
     // Today looks at today and the week ahead, whatever the calendar's view.
     if (this._screen === 'today') return 0;
     switch (this._calView) {
-      case 'day': return this._offset;
+      case 'day':
+      case 'three':
+      case 'agenda': return this._offset;
       case 'month': return monthStartOffset(now, this._tz, this._config.weekStart, this._monthShift);
       default: return this._offset + weekStartOffset(now, this._tz, this._config.weekStart);
     }
@@ -275,7 +298,7 @@ class FamilyHubCard extends LitElement {
 
   get _windowDays() {
     if (this._screen === 'today') return 7;
-    return this._calView === 'day' ? 1 : this._calView === 'month' ? 42 : 7;
+    return { day: 1, three: 3, agenda: 14, month: 42 }[this._calView] || 7;
   }
 
   _syncWindow() {
@@ -288,7 +311,7 @@ class FamilyHubCard extends LitElement {
 
   _page(direction) {
     if (this._calView === 'month') this._monthShift += direction;
-    else this._offset += direction * (this._calView === 'day' ? 1 : 7);
+    else this._offset += direction * ({ day: 1, three: 3, agenda: 14 }[this._calView] || 7);
     this._afterInteraction();
   }
 
@@ -502,7 +525,7 @@ class FamilyHubCard extends LitElement {
                       style=${personStyle(p.color, scheme)} @click=${() => this._toggleFilter(p.id)}>${p.picture ? html`<img src=${p.picture} alt="" />` : p.initials}</button>`)}
                 </div>` : nothing}
                 ${screen === 'calendar' ? html`<label class="pill sel"><select .value=${this._calView} @change=${(e) => this._setCalView(e.target.value)}>
-                  ${['schedule', 'week', 'month', 'day'].map((v) => html`<option value=${v} ?selected=${v === this._calView}>${t(lang, v)}</option>`)}
+                  ${CALENDAR_VIEWS.map((v) => html`<option value=${v} ?selected=${v === this._calView}>${t(lang, v)}</option>`)}
                 </select></label>` : nothing}
                 ${screen === 'calendar' ? html`
                   <button class="pill icon" aria-label=${t(lang, 'previous')} @click=${() => this._page(-1)}>‹</button>
@@ -534,6 +557,12 @@ class FamilyHubCard extends LitElement {
     `;
   }
 
+  _countdowns(now) {
+    return countdownItems(this._config.countdowns, {
+      hass: this._hass, events: this._hub?.model?.countdownEvents || [], now, tz: this._tz,
+    });
+  }
+
   _railButton(s, current, lang) {
     return html`<button class=${s === current ? 'on' : ''} data-screen=${s} @click=${() => this._setScreen(s)}>
       <ha-icon icon=${RAIL_ICONS[s]}></ha-icon>${t(lang, s)}
@@ -545,6 +574,7 @@ class FamilyHubCard extends LitElement {
       case 'today':
         return html`<family-hub-today-screen
           .model=${model} .now=${now} .tz=${tz} .lang=${lang} .locale=${locale} .scheme=${scheme}
+          .countdowns=${this._countdowns(now)}
           @open-screen=${(e) => this._setScreen(e.detail.screen)}
         ></family-hub-today-screen>`;
       case 'tasks':
@@ -572,6 +602,9 @@ class FamilyHubCard extends LitElement {
           .startOffset=${this._startOffset} .offsetDays=${this._calView === 'month' ? this._monthShift : this._offset}
           .monthShift=${this._monthShift} .weekStart=${this._config.weekStart}
           .inlineChores=${this._config.inlineChores}
+          .forecast=${this._forecast} .hass=${this._hass} .badges=${this._config.dayBadges}
+          .eventIcons=${this._config.eventIcons} .countdowns=${this._countdowns(now)}
+          @page=${(e) => this._page(e.detail.direction)}
           .confirmWindow=${this._config.confirmWindow} .readOnly=${!this._isToday}
           @chore-tap=${(e) => this._onChoreTap(e)}
           @chore-needs=${(e) => this._onChoreNeeds(e)}

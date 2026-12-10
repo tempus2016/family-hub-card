@@ -274,3 +274,54 @@ describe('calendar: multi-day events', () => {
     expect($$(el, '.day').map((d) => !!d.querySelector('.meal'))).toEqual([false, false, false, false, true, true, false]);
   });
 });
+
+describe('calendar: extras', () => {
+  const ben = { ...ana, id: 'ben', name: 'Ben', color: '#3b82f6', events: [ev('b1', 'Football', '2026-10-18T13:30:00Z', '2026-10-18T14:30:00Z', { location: 'Park' })] };
+  const busy = { ...model, people: [ana, ben, fam] };
+
+  it('shows three columns, forecast, badges, countdowns, icons and clash marks', async () => {
+    const forecast = new Map([['2026-10-18', { condition: 'rainy', high: 12, low: 6 }]]);
+    const el = await mount('family-hub-calendar-screen', {
+      model: busy, mode: 'three', startOffset: 0, offsetDays: 0, forecast,
+      badges: [{ id: 'badge-0', entity: 'sensor.bins', name: 'Bins', calendar: false }],
+      hass: { states: { 'sensor.bins': { state: '2026-10-18', attributes: {} } } },
+      eventIcons: true, countdowns: [{ name: 'Xmas', days: 68, icon: 'mdi:pine-tree', color: null }],
+    });
+    expect($$(el, '.day')).toHaveLength(3);
+    const today = $(el, '.day.today');
+    expect(today.querySelector('.wxd').textContent).toMatch(/12°/);
+    expect(today.querySelector('.bdg').textContent).toContain('Bins');
+    expect(today.querySelector('.clashchip')).not.toBeNull();
+    expect(today.querySelectorAll('.card.clash')).toHaveLength(2);
+    expect(today.querySelector('.evi[icon="mdi:soccer"]')).not.toBeNull();
+    expect($(el, '.cd').textContent).toContain('Xmas');
+  });
+
+  it('lists two weeks as an agenda, skipping empty days', async () => {
+    const el = await mount('family-hub-calendar-screen', { model: busy, mode: 'agenda', startOffset: 0, offsetDays: 0 });
+    const days = $$(el, '.agenda .ad');
+    expect(days).toHaveLength(1);
+    expect(days[0].textContent).toContain('Dentist');
+    expect(days[0].textContent).not.toContain('Piano');
+  });
+
+  it('hides icons when event_icons is false', async () => {
+    const el = await mount('family-hub-calendar-screen', { model: busy, mode: 'schedule', startOffset: -6, offsetDays: 0, eventIcons: false });
+    expect($(el, '.evi')).toBeNull();
+  });
+
+  it('pages on a horizontal swipe, not on a scroll or a mouse drag', async () => {
+    const el = await mount('family-hub-calendar-screen', { model, mode: 'schedule', startOffset: -6, offsetDays: 0 });
+    const got = [];
+    el.addEventListener('page', (e) => got.push(e.detail.direction));
+    const swipe = (x0, y0, x1, y1, pointerType = 'touch') => {
+      el.dispatchEvent(new PointerEvent('pointerdown', { clientX: x0, clientY: y0, pointerType }));
+      el.dispatchEvent(new PointerEvent('pointerup', { clientX: x1, clientY: y1, pointerType }));
+    };
+    swipe(300, 100, 100, 110);
+    swipe(100, 100, 300, 90);
+    swipe(100, 100, 120, 400);
+    swipe(300, 100, 100, 100, 'mouse');
+    expect(got).toEqual([1, -1]);
+  });
+});

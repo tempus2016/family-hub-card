@@ -146,6 +146,7 @@ export class HubData {
     ]);
     this._lastCal = cal;
     this._lastTodo = todo;
+    if (events) await this._refreshCountdowns(hass, now);
 
     // Keep last-good data per person, not per batch. Retaining all-or-nothing
     // means one broken entity blanks every other person's data too.
@@ -195,6 +196,19 @@ export class HubData {
   }
 
   /**
+   * Countdown calendars look a year ahead, far past any view's window, so they
+   * are fetched on their own and at most hourly.
+   */
+  async _refreshCountdowns(hass, now) {
+    const cals = this.config.countdownCalendars || [];
+    if (!cals.length) return;
+    if (this._countdownAt && now - this._countdownAt < 3600 * 1000) return;
+    const res = await fetchEvents(hass, [{ id: 'countdown', calendars: cals }], now, this._tz, 366, 0);
+    if (!res.failures.length) this._countdownAt = now;
+    this._countdownEvents = res.events;
+  }
+
+  /**
    * Rebuilds `model` as a NEW object rather than mutating it.
    *
    * Lit dirty-checks properties with `!==`, so a mutated-in-place model never
@@ -238,8 +252,10 @@ export class HubData {
     const meals = people.find((p) => p.id === 'meals');
     this.model = {
       ...this.model,
-      people: people.filter((p) => p.id !== 'meals'),
+      people: people.filter((p) => p.id !== 'meals' && !p.badge),
       meals: meals ? meals.events : [],
+      badges: people.filter((p) => p.badge).flatMap((p) => p.events.map((e) => ({ ...e, badge: p.badge }))),
+      countdownEvents: this._countdownEvents || [],
     };
   }
 

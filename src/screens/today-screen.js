@@ -17,6 +17,7 @@ export class FamilyHubTodayScreen extends LitElement {
     lang: { attribute: false },
     locale: { attribute: false },
     scheme: { attribute: false },
+    countdowns: { attribute: false },
   };
 
   static styles = [
@@ -85,6 +86,13 @@ export class FamilyHubTodayScreen extends LitElement {
             </div>`)
             : html`<div class="it"><small>${t(this.lang, 'nothing_planned')}</small></div>`}
         </div>
+        ${this.countdowns?.length ? html`<div class="box">
+          <div class="lab"><ha-icon icon="mdi:timer-sand"></ha-icon>${t(this.lang, 'countdowns')}</div>
+          ${this.countdowns.map((c) => html`<div class="it" style=${c.color ? personStyle(c.color, this.scheme) : ''}>
+            ${c.icon ? html`<ha-icon icon=${c.icon}></ha-icon>` : nothing}${c.name}
+            <small>${c.days === 0 ? t(this.lang, 'today') : c.days === 1 ? t(this.lang, 'one_day_to_go') : `${c.days} ${t(this.lang, 'days_to_go')}`}</small>
+          </div>`)}
+        </div>` : nothing}
       </div>
     </div>`;
   }

@@ -40,7 +40,7 @@ Tasks. Set `home: today` to make it the screen the card opens on.
 
 ### Calendar
 
-Four views behind one picker. **Schedule** is seven columns of stacked event
+Six views behind one picker. **Schedule** is seven columns of stacked event
 cards, each in its owner's tint with a small avatar, and a tick box on any
 event that is also a chore. **Week** is a timed grid with an hour gutter and
 cards sized by duration. **Month** is six weeks of chips; tap a day to open it.
@@ -49,6 +49,37 @@ in a neutral colour, and a meals calendar shows as a pill at the top of each
 day. Tap an event for its full time, location and description. Multi-day
 events, such as a school holiday or an overnight shift, show on every day they
 cover.
+
+Two more views: **3 days** is the schedule cut to today and the next two days,
+with wider cards, and **Agenda** is the next two weeks as a plain list that
+skips empty days. Swipe left or right to page any view, as the arrows do.
+
+Each day heading can carry the daily forecast from `header.weather` and
+**day badges**: bin day from a sensor, an inset day from a school calendar.
+Events get a small icon from words in their title (football, dentist, swim,
+in English, Portuguese and German), and birthdays get a cake and a warmer
+card. When two events overlap for the same person, or need two people in two
+different places at once, both cards get a red edge and the day shows a clash
+chip. **Countdowns** sit above the schedule and on the Today screen.
+
+```yaml
+day_badges:
+  - entity: sensor.bin_collection
+    name: Bins
+    icon: mdi:delete
+  - entity: calendar.school_holidays
+    icon: mdi:school
+countdowns:
+  - name: Christmas
+    date: 12-25
+    icon: mdi:pine-tree
+  - name: Lanzarote
+    date: 2027-04-02
+    icon: mdi:airplane
+  - entity: calendar.birthdays
+event_icons:
+  band: mdi:trumpet
+```
 
 ![Week view](images/week-tablet.png)
 
@@ -162,7 +193,7 @@ people:
 | `palette` | `default` | Colours for people without a `color`: `default`, `earth`, `bright`, `pastel`, `colourblind` |
 | `family_name` | — | Header title. Shows today's date when empty |
 | `home` | `calendar` | Screen the card opens on and returns to: `today`, `calendar`, `tasks`, `rewards` |
-| `calendar_view` | `schedule` | `schedule`, `week`, `month` or `day`. (Legacy `view:` still works: agenda→day, columns→schedule) |
+| `calendar_view` | `schedule` | `schedule`, `three`, `week`, `month`, `day` or `agenda`. (Legacy `view:` still works: agenda→day, columns→schedule) |
 | `return_to_today` | `120` | Seconds idle before the card snaps back to the home screen and today. `0` disables |
 | `refresh_interval` | `300` | Seconds; minimum 60. One HTTP call per calendar per refresh |
 | `chore_filter` | `today` | `today` = overdue, due today and undated. `all` = everything |
@@ -177,6 +208,9 @@ people:
 | `sound` | `false` | A short sound on each tick and when a column is all done. Also a per-device setting |
 | `taskmate_rewards` | — | TaskMate's rewards sensor. Adds the Rewards screen |
 | `meals_calendar` | — | A calendar whose events show as a meal pill at the top of each day |
+| `day_badges` | — | Entities shown as chips under a day's heading. A calendar shows each event on the days it covers; any other entity shows on the date its state names |
+| `countdowns` | — | Days to go: `name` + `date` (`2026-12-25`, or `12-25` for every year), an entity whose state is a date, or a calendar (its next two events). Up to four show |
+| `event_icons` | `true` | Icons from words in event titles. `false` turns them off; a map of `word: icon` adds your own |
 | `people[].points` | — | A points sensor, shown as a balance beside the person, with their streak when TaskMate reports one |
 | `people[].person` | — | A `person.*` entity whose photo becomes the avatar |
 | `people[].picture` | — | A picture URL for the avatar, overriding everything else |
