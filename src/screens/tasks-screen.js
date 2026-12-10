@@ -29,6 +29,11 @@ export class FamilyHubTasksScreen extends LitElement {
     confirmWindow: { attribute: false },
     readOnly: { attribute: false },
     waiting: { attribute: false },
+    bounties: { attribute: false },
+    bountyError: { attribute: false },
+    turns: { attribute: false },
+    _routine: { state: true },
+    _picking: { state: true },
     week: { attribute: false },
     goals: { attribute: false },
     money: { attribute: false },
@@ -40,6 +45,45 @@ export class FamilyHubTasksScreen extends LitElement {
       .bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
       .wait { display: inline-flex; align-items: center; gap: 8px; min-height: var(--fh-touch, 44px); padding: 0 16px; border-radius: var(--fh-round, 999px); background: var(--fh-surface); color: var(--fh-text); font-weight: 600; font-size: 14px; outline: var(--fh-edge, none); }
       .wait ha-icon { --mdc-icon-size: 20px; color: var(--fh-star); }
+      .turn { display: inline-flex; align-items: center; gap: 7px; min-height: var(--fh-touch, 44px); padding: 0 14px; border-radius: var(--fh-round, 999px); background: var(--tint, var(--fh-surface)); font-size: 14px; color: var(--fh-text-2); }
+      .turn ha-icon { --mdc-icon-size: 18px; color: var(--pc, var(--fh-text-2)); }
+      .turn b { color: var(--fh-text); }
+      .grabs { background: var(--fh-surface); border-radius: var(--fh-radius); padding: 12px 14px; margin: 0 0 14px; outline: var(--fh-edge, none); outline-offset: -1px; }
+      .gl { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--fh-text-3); margin-bottom: 8px; }
+      .gl ha-icon { --mdc-icon-size: 16px; }
+      .gr { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
+      .bounty { display: grid; gap: 6px; background: var(--tint, var(--fh-page)); border-radius: var(--fh-radius-s); padding: 8px; min-width: 170px; }
+      .bt { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; min-height: var(--fh-touch, 44px); text-align: left; font-weight: 600; font-size: 15px; color: var(--fh-text); }
+      .bt ha-icon { --mdc-icon-size: 24px; color: var(--pc, var(--fh-fab)); }
+      .bp { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; }
+      .bp ha-icon { --mdc-icon-size: 14px; color: var(--fh-star); }
+      .bounty.taken .bt { opacity: .75; }
+      .who { font-size: 13px; color: var(--fh-text-2); padding-left: 32px; }
+      .pick { display: flex; gap: 6px; padding-left: 32px; }
+      .pick .av { width: 44px; height: 44px; cursor: pointer; }
+      .per { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+      .per[disabled] { cursor: default; }
+      .routine { position: fixed; inset: 0; z-index: 8; background: var(--tint-soft, var(--fh-page)); color: var(--fh-text); display: grid; grid-template-rows: auto 1fr; font-family: var(--fh-sans); }
+      .rh { display: flex; align-items: center; gap: 12px; padding: 16px 20px; }
+      .rh .av { width: 48px; height: 48px; font-size: 20px; }
+      .rt { font-family: var(--fh-serif); font-size: 26px; flex: 1; }
+      .x { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--fh-surface); }
+      .rb { display: grid; justify-items: center; align-content: center; gap: 14px; padding: 20px; text-align: center; }
+      .step { font-size: 15px; font-weight: 600; color: var(--fh-text-2); }
+      .dots { display: flex; gap: 8px; }
+      .dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--fh-line); }
+      .dots i.on { background: var(--pc); transform: scale(1.3); }
+      .dots i.done { background: var(--pc); opacity: .5; }
+      .big-ic { width: 168px; height: 168px; border-radius: 50%; display: grid; place-items: center; background: var(--tint-strong, var(--fh-surface)); }
+      .big-ic ha-icon { --mdc-icon-size: 96px; color: var(--pc); }
+      .rn { font-family: var(--fh-serif); font-size: 40px; line-height: 1.15; max-width: 16ch; }
+      .rb .stars { display: inline-flex; gap: 4px; align-items: center; font-weight: 600; font-size: 18px; }
+      .rb .stars ha-icon { color: var(--fh-star); }
+      .acts { display: flex; gap: 12px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
+      .go, .sec-b { min-height: 64px; min-width: 120px; padding: 0 28px; border-radius: var(--fh-round, 999px); font-size: 20px; font-weight: 700; }
+      .go { background: var(--pc); color: #fff; min-width: 200px; }
+      .sec-b { background: var(--fh-surface); color: var(--fh-text); }
+      @media (max-width: 600px) { .rn { font-size: 30px; } .big-ic { width: 128px; height: 128px; } .big-ic ha-icon { --mdc-icon-size: 72px; } }
       .cols { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 14px; align-items: start; }
       .pcol { background: var(--tint-soft); border-radius: var(--fh-radius); padding: 16px 14px 14px; }
       .ph { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; }
@@ -142,10 +186,94 @@ export class FamilyHubTasksScreen extends LitElement {
     if (!this.model) return nothing;
     const people = this.model.people.filter((p) => !p.shared && !p.hidden);
     const nowPart = this.isToday ? dayPart(this.now || new Date(), this.tz || 'UTC') : null;
-    return html`${this.waiting ? html`<div class="bar"><button class="wait" @click=${() => this.dispatchEvent(new CustomEvent('open-approvals'))}>
-        <ha-icon icon="mdi:account-clock"></ha-icon>${t(this.lang, 'waiting_n', { n: this.waiting })}</button></div>` : nothing}
+    return html`${this._bar()}${this._grabs()}
       <div class="cols" style="--cols:${Math.min(this._cols, people.length || 1)}" data-cols=${this._cols}>
       ${people.map((p) => this._column(p, nowPart))}
+    </div>${this._routineView()}`;
+  }
+
+  /** The waiting pile button and whose turn it is, above the columns. */
+  _bar() {
+    const turns = this.turns || [];
+    if (!this.waiting && !turns.length) return nothing;
+    return html`<div class="bar">
+      ${this.waiting ? html`<button class="wait" @click=${() => this.dispatchEvent(new CustomEvent('open-approvals'))}>
+        <ha-icon icon="mdi:account-clock"></ha-icon>${t(this.lang, 'waiting_n', { n: this.waiting })}</button>` : nothing}
+      ${turns.map((r) => html`<span class="turn" style=${r.now?.color ? personStyle(r.now.color, this.scheme) : ''}>
+        <ha-icon icon=${r.icon}></ha-icon>${r.name}<b>${r.now?.name || r.nowName}</b></span>`)}
+    </div>`;
+  }
+
+  /** TaskMate's bounty board: tap a job, then the child who wants it. */
+  _grabs() {
+    const list = this.bounties || [];
+    if (!list.length) return nothing;
+    return html`<div class="grabs">
+      <div class="gl"><ha-icon icon="mdi:hand-coin"></ha-icon>${t(this.lang, 'up_for_grabs')}</div>
+      <div class="gr">
+        ${list.map((b) => {
+          const open = b.status === 'open';
+          const picking = this._picking === b.id;
+          return html`<div class="bounty ${open ? '' : 'taken'}" data-bounty=${b.id} style=${b.holder ? personStyle(b.holder.color, this.scheme) : ''}>
+            <button class="bt" ?disabled=${!open || !b.eligible.length} @click=${() => { this._picking = picking ? null : b.id; }}>
+              <ha-icon icon=${b.icon}></ha-icon>
+              <span class="bn">${b.title}</span>
+              <span class="bp"><ha-icon icon="mdi:star"></ha-icon>${b.points}</span>
+            </button>
+            ${b.holder ? html`<span class="who">${t(this.lang, b.status === 'pending' ? 'bounty_done' : 'bounty_got', { name: b.holder.name })}</span>` : nothing}
+            ${picking ? html`<div class="pick">${b.eligible.map((p) => html`<button class="av" title=${p.name} style=${personStyle(p.color, this.scheme)}
+                @click=${() => { this._picking = null; this.dispatchEvent(new CustomEvent('bounty-claim', { detail: { bountyId: b.id, childId: p.taskmateChildId } })); }}>
+                ${p.picture ? html`<img src=${p.picture} alt="" />` : p.initials}</button>`)}</div>` : nothing}
+          </div>`;
+        })}
+      </div>
+      ${this.bountyError ? html`<div class="notice">${this.bountyError}</div>` : nothing}
+    </div>`;
+  }
+
+  /** Start a routine: the open chores in one period, one at a time. */
+  _startRoutine(p, period) {
+    if (this.readOnly || this.isToday === false) return;
+    const ids = groupTasks(p, this.tz || 'UTC')[period].filter((x) => !x.done && x.tappable !== false && !this.ticks.isPending(p.id, x.id)).map((x) => x.id);
+    if (!ids.length) return;
+    this._routine = { personId: p.id, period, ids, i: 0 };
+  }
+
+  _routineView() {
+    const r = this._routine;
+    if (!r) return nothing;
+    const p = this.model?.people?.find((x) => x.id === r.personId);
+    if (!p) return nothing;
+    const close = () => { this._routine = null; };
+    const finished = r.i >= r.ids.length;
+    const task = finished ? null : (p.tasks || []).find((x) => x.id === r.ids[r.i]);
+    const go = (i) => { this._routine = { ...r, i }; };
+    return html`<div class="routine" role="dialog" aria-modal="true" style=${personStyle(p.color, this.scheme)}>
+      <div class="rh">
+        <span class="av">${p.picture ? html`<img src=${p.picture} alt="" />` : p.initials}</span>
+        <span class="rt">${t(this.lang, 'routine_of', { name: p.name, period: t(this.lang, r.period) })}</span>
+        <button class="x" aria-label=${t(this.lang, 'close')} @click=${close}><ha-icon icon="mdi:close"></ha-icon></button>
+      </div>
+      ${finished ? html`<div class="rb">
+          <span class="big-ic"><ha-icon icon="mdi:trophy"></ha-icon></span>
+          <div class="rn">${t(this.lang, 'all_done_name', { name: p.name })}</div>
+          <div class="acts"><button class="go" @click=${close}>${t(this.lang, 'close')}</button></div>
+        </div>`
+        : html`<div class="rb">
+          <div class="step">${t(this.lang, 'step_of', { n: r.i + 1, m: r.ids.length })}</div>
+          <div class="dots">${r.ids.map((_, k) => html`<i class=${k < r.i ? 'done' : k === r.i ? 'on' : ''}></i>`)}</div>
+          <span class="big-ic"><ha-icon icon=${task?.icon || 'mdi:checkbox-blank-circle-outline'}></ha-icon></span>
+          <div class="rn">${task?.summary || ''}</div>
+          ${task?.stars ? html`<div class="stars"><ha-icon icon="mdi:star"></ha-icon>${task.stars}</div>` : nothing}
+          <div class="acts">
+            ${r.i > 0 ? html`<button class="sec-b" @click=${() => go(r.i - 1)}>${t(this.lang, 'back')}</button>` : nothing}
+            <button class="sec-b" @click=${() => go(r.i + 1)}>${t(this.lang, 'skip')}</button>
+            <button class="go" ?disabled=${!task} @click=${() => {
+              if (task && !task.done && !this.ticks.isPending(p.id, task.id)) this.ticks.tap(p.id, task.id, task.needs);
+              go(r.i + 1);
+            }}>${t(this.lang, 'done')}</button>
+          </div>
+        </div>`}
     </div>`;
   }
 
@@ -185,9 +313,10 @@ export class FamilyHubTasksScreen extends LitElement {
       </div>
       ${total > 0 && done === total && this.isToday !== false ? this._allDone(p, done) : nothing}
       <div class="periods">
-        ${PERIODS.map(([k, icon]) => html`<div class="per ${k === nowPart ? 'now' : ''} ${groups[k].length ? '' : 'faded'}">
+        ${PERIODS.map(([k, icon]) => html`<button class="per ${k === nowPart ? 'now' : ''} ${groups[k].length ? '' : 'faded'}" data-period=${k}
+            title=${t(this.lang, 'start_routine')} ?disabled=${!groups[k].some((x) => !x.done)} @click=${() => this._startRoutine(p, k)}>
           <span class="c" style="--pct:${perPct(k)}%"><ha-icon icon=${icon}></ha-icon></span>${t(this.lang, k)}
-        </div>`)}
+        </button>`)}
       </div>
       ${(p.failures || []).length ? html`<div class="notice">${t(this.lang, 'cant_read', { entities: p.failures.join(', ') })}</div>` : nothing}
       ${PERIODS.filter(([k]) => groups[k].some((x) => !(this.hideCompleted && x.done))).map(([k]) => html`
