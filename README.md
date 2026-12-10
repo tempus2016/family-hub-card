@@ -137,6 +137,25 @@ On a phone the rail becomes a bottom bar and the columns stack:
 
 <img src="images/tasks-phone.png" alt="Tasks board at phone width" width="360">
 
+### Meals
+
+With `meals_calendar` set, a Meals screen shows the week's breakfasts,
+lunches and dinners. Tap an empty slot to type a meal or pick a favourite in
+one tap; tap a meal to remove it or send its ingredients to the shopping
+list. Meals are ordinary events on the meals calendar: a slot is read from
+the event's time (before 11:00 breakfast, before 16:00 lunch, otherwise
+dinner; all-day counts as dinner) or a `Lunch:` style prefix, and new meals
+are written at 08:00, 12:30 or 18:00. Ingredients are the lines of the
+event's description. Favourites are your `meal_favourites` followed by the
+meals planned most often in the visible week.
+
+```yaml
+meals_calendar: calendar.meals
+meal_slots: [lunch, dinner]
+meal_favourites: [Spag bol, Curry, Stir fry]
+shopping_list: todo.shopping_list
+```
+
 ### Rewards
 
 TaskMate's catalogue for each child, with their balance against every cost.
@@ -217,7 +236,7 @@ people:
 | `tint` | `normal` | How strongly each person's colour fills their tiles: `soft`, `normal`, `bold` |
 | `palette` | `default` | Colours for people without a `color`: `default`, `earth`, `bright`, `pastel`, `colourblind` |
 | `family_name` | — | Header title. Shows today's date when empty |
-| `home` | `calendar` | Screen the card opens on and returns to: `today`, `calendar`, `tasks`, `rewards` |
+| `home` | `calendar` | Screen the card opens on and returns to: `today`, `calendar`, `tasks`, `meals`, `rewards` |
 | `calendar_view` | `schedule` | `schedule`, `three`, `week`, `month`, `day` or `agenda`. (Legacy `view:` still works: agenda→day, columns→schedule) |
 | `return_to_today` | `120` | Seconds idle before the card snaps back to the home screen and today. `0` disables |
 | `refresh_interval` | `300` | Seconds; minimum 60. One HTTP call per calendar per refresh |
@@ -232,7 +251,10 @@ people:
 | `taskmate_activity` | `sensor.taskmate_activity` | TaskMate's activity sensor, for the week dots. Found automatically when `taskmate_chores` is set |
 | `sound` | `false` | A short sound on each tick and when a column is all done. Also a per-device setting |
 | `taskmate_rewards` | — | TaskMate's rewards sensor. Adds the Rewards screen |
-| `meals_calendar` | — | A calendar whose events show as a meal pill at the top of each day |
+| `meals_calendar` | — | A calendar whose events show as a meal pill at the top of each day, and the Meals screen |
+| `meal_slots` | all three | Which of `breakfast`, `lunch`, `dinner` the Meals screen shows |
+| `meal_favourites` | — | Meals offered as one-tap picks when planning |
+| `shopping_list` | — | A `todo.*` list that "Add ingredients to shopping" writes to |
 | `day_badges` | — | Entities shown as chips under a day's heading. A calendar shows each event on the days it covers; any other entity shows on the date its state names |
 | `countdowns` | — | Days to go: `name` + `date` (`2026-12-25`, or `12-25` for every year), an entity whose state is a date, or a calendar (its next two events). Up to four show |
 | `leave_by` | — | Travel minutes for events with a place: a number, or `default` plus `places` (each place maps to minutes or a travel-time `sensor.*`, matched when the event's location contains it) |
