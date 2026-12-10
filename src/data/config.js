@@ -1,6 +1,7 @@
 import { THEME_IDS, FONTS, CORNERS, TEXT_SIZES, TINT_SCALE } from '../styles/theme.js';
 import { normaliseBadges } from './badges.js';
 import { normaliseCountdowns } from './countdowns.js';
+import { normaliseLeaveBy } from './leave-by.js';
 
 export const PALETTE = [
   '#4A9EFF', '#FF4A87', '#FFB84A', '#4ADE80',
@@ -251,6 +252,7 @@ export function normaliseConfig(raw) {
     // TaskMate's activity sensor, for the week dots. When only the chores
     // sensor is set the card looks for TaskMate's default activity entity.
     taskmateActivity: cfg.taskmate_activity || null,
+    leaveBy: normaliseLeaveBy(cfg.leave_by),
     sound: cfg.sound === true,
     header: {
       clock: cfg.header?.clock !== false,

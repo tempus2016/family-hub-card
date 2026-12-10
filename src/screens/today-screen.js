@@ -3,6 +3,7 @@ import { shared, personStyle } from '../styles/theme.js';
 import { todayDigest, minutesUntil } from '../data/today.js';
 import { formatTime, formatDate } from '../format.js';
 import { t } from '../i18n.js';
+import { travelMinutes, leaveTime, driverOf } from '../data/leave-by.js';
 
 /**
  * A glance before leaving the house: per person, what is happening now and
@@ -18,6 +19,8 @@ export class FamilyHubTodayScreen extends LitElement {
     locale: { attribute: false },
     scheme: { attribute: false },
     countdowns: { attribute: false },
+    leaveBy: { attribute: false },
+    hass: { attribute: false },
   };
 
   static styles = [
@@ -59,6 +62,13 @@ export class FamilyHubTodayScreen extends LitElement {
     if (mins < 60) return t(this.lang, 'in_minutes', { n: mins });
     if (mins < 180) return t(this.lang, 'in_hours', { h: Math.floor(mins / 60), m: mins % 60 });
     return formatTime(e.start, this.locale, this.tz);
+  }
+
+  _leave(e, now) {
+    const mins = travelMinutes(e, this.leaveBy, this.hass);
+    if (mins == null || e.start <= now) return nothing;
+    const driver = driverOf(e.description);
+    return html` · <b>${t(this.lang, 'leave_by', { time: formatTime(leaveTime(e, mins), this.locale, this.tz) })}</b>${driver ? html` · ${driver}` : nothing}`;
   }
 
   _open(personId) {
@@ -110,7 +120,7 @@ export class FamilyHubTodayScreen extends LitElement {
       ${first ? html`<div class="ev">
           <div class="when">${this._when(first, now)}</div>
           <div class="what">${first.summary}${current && current.end ? html` <span class="faint">· ${t(this.lang, 'until', { time: formatTime(current.end, this.locale, this.tz) })}</span>` : nothing}</div>
-          ${first.location ? html`<div class="where">${first.location}</div>` : nothing}
+          ${first.location ? html`<div class="where">${first.location}${this._leave(first, now)}</div>` : nothing}
         </div>`
         : html`<div class="free">${t(this.lang, 'free_today')}</div>`}
       ${then ? html`<div class="then">${t(this.lang, 'then', { what: then.summary, time: formatTime(then.start, this.locale, this.tz) })}</div>` : nothing}
