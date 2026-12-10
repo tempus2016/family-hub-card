@@ -24,6 +24,9 @@ import { loadPinHash, savePinHash, hashPin, checkPin } from './data/pin.js';
 import { pendingCompletions } from './data/approvals.js';
 import { boardItems, claim } from './data/bounties.js';
 import { whoseTurn } from './data/rotations.js';
+import './screens/ambient-screen.js';
+import { ambientDigest, isDimmed, sourceKind } from './data/ambient.js';
+import { listPhotos, photoUrl } from './data/photos.js';
 import { chipActive, chipLabel, bannerText, bannerKey } from './data/status.js';
 import { whereIs } from './data/presence.js';
 import { goalProgress, pace, money, weekReview, reviewTime } from './data/review.js';
@@ -48,6 +51,7 @@ import './editor/family-hub-card-editor.js';
 const ENTITY_RE = /^[a-z_]+\.[a-z0-9_]+$/;
 const DAY_MS = 24 * 3600 * 1000;
 const PIN_UNLOCK_MS = 2 * 60 * 1000;
+const ACTIVITY = ['pointerdown', 'keydown', 'wheel'];
 
 /** Home Assistant weather conditions → Material Design icons. */
 export const WEATHER_ICONS = {
@@ -152,6 +156,9 @@ class FamilyHubCard extends LitElement {
       .banner button { border: none; font: inherit; font-size: 14px; font-weight: 600; background: none; color: var(--fh-text-2); cursor: pointer; min-height: 40px; padding: 0 10px; }
       .filters .av { cursor: pointer; box-shadow: 0 0 0 2px var(--fh-page); }
 
+      ha-card.wall { background: var(--fh-page); background: var(--fh-wall) center / cover no-repeat, var(--fh-page); }
+      ha-card.wall .app { background: color-mix(in srgb, var(--fh-page) 58%, transparent); }
+      ha-card.wall .rail { background: color-mix(in srgb, var(--fh-rail) 72%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
       .screen { flex: 1; min-height: 0; padding: 6px 24px 90px; position: relative; }
       .app[data-narrow='true'] .screen { padding: 4px 16px 90px; }
       .stale { font-size: 12px; color: var(--fh-star); padding: 0 0 8px; }
@@ -281,6 +288,8 @@ class FamilyHubCard extends LitElement {
     // the timers have to come back here.
     if (this._hub) { this._hub.start(); this._hub.refresh(); }
     this._startForecast();
+    for (const type of ACTIVITY) this.addEventListener(type, this._onActivity, { passive: true });
+    this._armAmbient();
   }
 
   disconnectedCallback() {
@@ -288,6 +297,8 @@ class FamilyHubCard extends LitElement {
     this._ro?.disconnect();
     clearTimeout(this._tickTimer);
     clearTimeout(this._returnTimer);
+    clearTimeout(this._ambientTimer);
+    for (const type of ACTIVITY) this.removeEventListener(type, this._onActivity);
     window.removeEventListener('online', this._onOnline);
     this._hub?.stop();
     this._stopForecast();
@@ -472,6 +483,61 @@ class FamilyHubCard extends LitElement {
     const sheet = this.renderRoot.querySelector('family-hub-approvals-sheet');
     if (sheet) sheet.open = true;
     this._afterInteraction();
+  }
+
+  /** Any touch, key or scroll restarts the quiet-spell countdown. */
+  _onActivity = () => {
+    if (this._ambientOn) return;
+    this._armAmbient();
+  };
+
+  _armAmbient() {
+    clearTimeout(this._ambientTimer);
+    const a = this._config?.ambient;
+    if (!a || !this.isConnected) return;
+    this._ambientTimer = setTimeout(() => this._startAmbient(), a.after * 1000);
+  }
+
+  async _startAmbient() {
+    if (this._ambientOn) return;
+    // A sheet or the PIN pad left open means someone is mid-task.
+    const busy = this.renderRoot?.querySelector('family-hub-pin-pad')?.open
+      || this.renderRoot?.querySelector('family-hub-approvals-sheet')?.open;
+    if (busy) { this._armAmbient(); return; }
+    this._goHome();
+    this._ambientOn = true;
+    this.requestUpdate();
+    // The folder is listed once and kept for half an hour.
+    if (!this._photos || Date.now() - this._photosAt > 30 * 60 * 1000) {
+      this._photos = await listPhotos(this._hass, this._config.ambient.photos);
+      this._photosAt = Date.now();
+      this.requestUpdate();
+    }
+  }
+
+  _wake() {
+    this._ambientOn = false;
+    this.requestUpdate();
+    this._armAmbient();
+  }
+
+  /** The wallpaper as a CSS background value, or null while it loads. */
+  _wallpaper() {
+    const src = this._config.wallpaper;
+    if (!src) return null;
+    const kind = sourceKind(src);
+    if (kind === 'gradient') return src;
+    if (kind === 'url') return `url("${src.replace(/"/g, '%22')}")`;
+    if (kind === 'entity') {
+      const pic = this._hass.states[src]?.attributes?.entity_picture;
+      return pic ? `url("${pic}")` : null;
+    }
+    // Media-source links are signed for an hour; fetch a fresh one well before.
+    if (!this._wallUrl || Date.now() - this._wallAt > 30 * 60 * 1000) {
+      this._wallAt = Date.now();
+      photoUrl(this._hass, { media: src }).then((u) => { if (u) { this._wallUrl = u; this.requestUpdate(); } });
+    }
+    return this._wallUrl ? `url("${this._wallUrl}")` : null;
   }
 
   _setScreen(screen) {
@@ -662,8 +728,9 @@ class FamilyHubCard extends LitElement {
     const filterable = full.people.filter((p) => !p.shared && !p.hidden);
     const screen = this._config.screens.includes(this._screen) ? this._screen : 'calendar';
 
+    const wall = this._wallpaper();
     return html`
-      <ha-card>
+      <ha-card class=${wall ? 'wall' : ''} style=${wall ? `--fh-wall:${wall}` : ''}>
         <div class="app" data-narrow=${String(this._narrow)}>
           <nav class="rail">
             <div class="logo">${(this._config.familyName || 'F').trim()[0].toUpperCase()}</div>
@@ -719,6 +786,12 @@ class FamilyHubCard extends LitElement {
           .hass=${this._hass} .entity=${this._approvalsEntity()} .people=${full.people}
           .lang=${lang} .locale=${locale} .tz=${tz} .scheme=${scheme}
         ></family-hub-approvals-sheet>` : nothing}
+        ${this._ambientOn ? html`<family-hub-ambient
+          .hass=${this._hass} .items=${this._photos || []} .interval=${this._config.ambient.interval}
+          .digest=${ambientDigest(full, now, tz)} .now=${now} .tz=${tz} .locale=${locale} .lang=${lang} .scheme=${scheme}
+          .weather=${this._weather()} .dimmed=${isDimmed(this._config.ambient, now, tz)} .dim=${this._config.ambient.dim}
+          @wake=${() => this._wake()}
+        ></family-hub-ambient>` : nothing}
         <family-hub-pin-pad .lang=${lang}
           @pin-entered=${(e) => this._onPinEntered(e)} @pin-cancel=${() => this._onPinCancel()}></family-hub-pin-pad>
       </ha-card>

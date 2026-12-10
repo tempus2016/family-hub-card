@@ -8,6 +8,7 @@ import { normaliseChips, normaliseBanner } from './status.js';
 import { normaliseButtons } from './buttons.js';
 import { normaliseTimers } from './kitchen-timers.js';
 import { normaliseRotations } from './rotations.js';
+import { normaliseAmbient, normaliseWallpaper } from './ambient.js';
 
 export const PALETTE = [
   '#4A9EFF', '#FF4A87', '#FFB84A', '#4ADE80',
@@ -273,6 +274,8 @@ export function normaliseConfig(raw) {
     timers: normaliseTimers(cfg.timers),
     rotations: normaliseRotations(cfg.rotations, people.map((p) => p.name)),
     taskmateBounties: cfg.taskmate_bounties || null,
+    ambient: normaliseAmbient(cfg.ambient),
+    wallpaper: normaliseWallpaper(cfg.wallpaper),
     starValue: starValue(cfg.star_value),
     currency: cfg.currency ? currencyCode(cfg.currency) : null,
     weekReview: cfg.week_review !== false,
