@@ -6,19 +6,32 @@
  * a Europe/London household must still roll over at local midnight.
  */
 
+// Building an Intl.DateTimeFormat costs far more than using one, and every
+// helper here formats several times per call, so keep one per time zone.
+const FORMATTERS = new Map();
+
+function formatterFor(tz) {
+  let dtf = FORMATTERS.get(tz);
+  if (!dtf) {
+    dtf = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      hour12: false,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    FORMATTERS.set(tz, dtf);
+  }
+  return dtf;
+}
+
 function tzOffsetMs(date, tz) {
   // Format the instant as if in `tz`, reinterpret as UTC, and difference the
   // two to recover the offset at that instant (DST-correct).
-  const dtf = new Intl.DateTimeFormat('en-US', {
-    timeZone: tz,
-    hour12: false,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
+  const dtf = formatterFor(tz);
   const parts = Object.fromEntries(
     dtf.formatToParts(date).filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]),
   );

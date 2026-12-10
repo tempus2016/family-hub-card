@@ -718,7 +718,9 @@ class FamilyHubCard extends LitElement {
     const locale = this._hass.locale;
     if (this._config.familyName) return this._config.familyName;
     if (this._calView === 'month' && this._screen === 'calendar') {
-      return monthGrid(now, this._tz, this._config.weekStart, this._monthShift).label;
+      // In the Home Assistant language, not the browser's.
+      const g = monthGrid(now, this._tz, this._config.weekStart, this._monthShift);
+      return formatDate(new Date(Date.UTC(g.year, g.month, 1, 12)), locale, 'UTC', { month: 'long', year: 'numeric' });
     }
     const d = new Date(now.getTime() + (this._calView === 'day' ? this._offset : 0) * DAY_MS);
     return formatDate(d, locale, this._tz, this._narrow
