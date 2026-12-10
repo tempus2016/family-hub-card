@@ -20,6 +20,7 @@ export class FamilyHubTodayScreen extends LitElement {
     locale: { attribute: false },
     scheme: { attribute: false },
     countdowns: { attribute: false },
+    review: { attribute: false },
     leaveBy: { attribute: false },
     hass: { attribute: false },
   };
@@ -105,6 +106,11 @@ export class FamilyHubTodayScreen extends LitElement {
             </div>`)
             : html`<div class="it"><small>${t(this.lang, 'nothing_planned')}</small></div>`}
         </div>
+        ${this.review?.length ? html`<div class="box">
+          <div class="lab"><ha-icon icon="mdi:calendar-check-outline"></ha-icon>${t(this.lang, 'this_week')}</div>
+          ${this.review.map((r) => html`<div class="it" style=${personStyle(r.person.color, this.scheme)}><span class="dot"></span>${r.person.name}
+            <small>${r.done} ${t(this.lang, 'review_done')}${r.stars ? ` · ⭐ ${r.stars}` : ''}${r.streak > 1 ? ` · ${t(this.lang, 'streak_days', { n: r.streak })}` : ''}</small></div>`)}
+        </div>` : nothing}
         ${this.countdowns?.length ? html`<div class="box">
           <div class="lab"><ha-icon icon="mdi:timer-sand"></ha-icon>${t(this.lang, 'countdowns')}</div>
           ${this.countdowns.map((c) => html`<div class="it" style=${c.color ? personStyle(c.color, this.scheme) : ''}>

@@ -20,6 +20,8 @@ import './screens/house-screen.js';
 import './screens/kitchen-timers.js';
 import { chipActive, chipLabel, bannerText, bannerKey } from './data/status.js';
 import { whereIs } from './data/presence.js';
+import { goalProgress, pace, money, weekReview, reviewTime } from './data/review.js';
+import { rewardsFor } from './data/rewards-source.js';
 import { favourites, mealFields } from './data/meals.js';
 import { canDelete, deleteEvent } from './add/event-edit.js';
 import { createEvent } from './add/add-controller.js';
@@ -415,10 +417,39 @@ class FamilyHubCard extends LitElement {
   }
 
   /** TaskMate's last seven days per child, for the week dots on Tasks. */
-  _week() {
+  _activity() {
     const id = this._config.taskmateActivity
       || (this._config.taskmateChores && this._hass.states['sensor.taskmate_activity'] ? 'sensor.taskmate_activity' : null);
-    const heatmap = id ? this._hass.states[id]?.attributes?.completion_heatmap : null;
+    return id ? this._hass.states[id]?.attributes || null : null;
+  }
+
+  /** Each child's pinned goal on this device: { personId: { name, pct, toGo } }. */
+  _goals(model) {
+    const goals = this._settings.goals || {};
+    const out = {};
+    for (const p of model.people) {
+      const id = p.taskmateChildId && goals[p.taskmateChildId];
+      const r = id && rewardsFor(this._hass, this._config.taskmateRewards, p).find((x) => x.id === id);
+      if (!r) continue;
+      out[p.id] = { name: r.name, ...goalProgress(r.cost, r.balance, pace(this._activity(), p.taskmateChildId, new Date(), this._tz)) };
+    }
+    return out;
+  }
+
+  _money(stars) {
+    return money(stars, this._config.starValue, this._config.currency || this._hass?.config?.currency, this._hass?.locale?.language);
+  }
+
+  _setGoal({ childId, rewardId }) {
+    const goals = { ...(this._settings.goals || {}) };
+    if (rewardId) goals[childId] = rewardId; else delete goals[childId];
+    saveSettings(this._storage, this._config, { goals });
+    this._loadSettings();
+    this.requestUpdate();
+  }
+
+  _week() {
+    const heatmap = this._activity()?.completion_heatmap;
     if (!heatmap) return null;
     const { year, month, day } = localParts(new Date(), this._tz);
     const today = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -661,6 +692,7 @@ class FamilyHubCard extends LitElement {
         return html`<family-hub-today-screen
           .model=${model} .now=${now} .tz=${tz} .lang=${lang} .locale=${locale} .scheme=${scheme}
           .countdowns=${this._countdowns(now)} .leaveBy=${this._config.leaveBy} .hass=${this._hass}
+          .review=${this._config.weekReview && reviewTime(now, tz, localParts(now, tz).hour) ? weekReview(model.people, this._activity(), now, tz, this._config.weekStart) : null}
           @open-screen=${(e) => this._setScreen(e.detail.screen)}
         ></family-hub-today-screen>`;
       case 'tasks':
@@ -668,6 +700,7 @@ class FamilyHubCard extends LitElement {
           .model=${model} .now=${now} .tz=${tz} .lang=${lang} .scheme=${scheme}
           .isToday=${true} .hideCompleted=${Boolean(this._settings.hideCompleted)}
           .confirmWindow=${this._config.confirmWindow} .readOnly=${false} .week=${this._week()}
+          .goals=${this._goals(model)} .money=${this._config.starValue ? (n) => this._money(n) : null}
           @chore-tap=${(e) => this._onChoreTap(e)}
           @chore-needs=${(e) => this._onChoreNeeds(e)}
           @all-done=${() => { if (this._settings.sound) playDone(); }}
@@ -700,7 +733,10 @@ class FamilyHubCard extends LitElement {
       case 'rewards':
         return html`<family-hub-rewards-screen
           .hass=${this._hass} .model=${model} .rewardsEntity=${this._config.taskmateRewards}
-          .lang=${lang} .scheme=${scheme}
+          .lang=${lang} .scheme=${scheme} .locale=${locale} .now=${now} .tz=${tz}
+          .activity=${this._activity()} .goals=${this._settings.goals || {}} .starValue=${this._config.starValue}
+          .currency=${this._config.currency} .weekStart=${this._config.weekStart} .showReview=${this._config.weekReview}
+          @set-goal=${(e) => this._setGoal(e.detail)}
         ></family-hub-rewards-screen>`;
       case 'settings':
         return html`<family-hub-settings-screen

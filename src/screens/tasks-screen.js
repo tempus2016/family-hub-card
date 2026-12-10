@@ -29,6 +29,8 @@ export class FamilyHubTasksScreen extends LitElement {
     confirmWindow: { attribute: false },
     readOnly: { attribute: false },
     week: { attribute: false },
+    goals: { attribute: false },
+    money: { attribute: false },
   };
 
   static styles = [
@@ -63,6 +65,12 @@ export class FamilyHubTasksScreen extends LitElement {
       .tile .badge { grid-column: 1 / -1; }
       .toolbar { display: flex; align-items: center; gap: 12px; padding: 2px 0 14px; }
       .cols[data-cols='1'] .pcol { margin-bottom: 4px; }
+      .goal { grid-column: 2; display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--fh-text-2); margin-top: 2px; min-width: 0; }
+      .goal ha-icon { --mdc-icon-size: 14px; color: var(--pc); flex-shrink: 0; }
+      .goal .gn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
+      .goal .gb { flex: 1; height: 6px; border-radius: 3px; background: var(--tint); overflow: hidden; min-width: 30px; }
+      .goal .gb i { display: block; height: 100%; background: var(--pc); }
+      .goal .gt { white-space: nowrap; font-weight: 600; color: var(--fh-text); }
       .streak ha-icon { --mdc-icon-size: 14px; color: var(--fh-today); }
       .week { grid-column: 2; display: flex; gap: 5px; margin-top: 4px; align-items: center; }
       .week .d { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 9.5px; color: var(--fh-text-3); }
@@ -141,6 +149,17 @@ export class FamilyHubTasksScreen extends LitElement {
     return html`<span class="av lg">${p.initials}</span>`;
   }
 
+  /** The pinned savings goal under the name: a thin bar and stars to go. */
+  _goal(p) {
+    const g = this.goals?.[p.id];
+    if (!g) return nothing;
+    return html`<div class="goal" title=${g.name}>
+      <ha-icon icon="mdi:flag"></ha-icon><span class="gn">${g.name}</span>
+      <span class="gb"><i style="width:${g.pct}%"></i></span>
+      <span class="gt">${g.toGo ? t(this.lang, 'to_go', { n: g.toGo }) : t(this.lang, 'goal_reached')}</span>
+    </div>`;
+  }
+
   _column(p, nowPart) {
     const { done, total, pct } = progressOf(p);
     const groups = groupTasks(p, this.tz || 'UTC');
@@ -152,10 +171,11 @@ export class FamilyHubTasksScreen extends LitElement {
         <span class="nm">${p.name}</span>
         <div class="pills">
           <span class="mini"><span class="ring" style="--pct:${pct}%"></span>✓ ${done}/${total}</span>
-          ${p.points?.balance != null ? html`<span class="mini"><ha-icon icon="mdi:star" style="--mdc-icon-size:14px;color:var(--fh-star)"></ha-icon>${p.points.balance}</span>` : nothing}
+          ${p.points?.balance != null ? html`<span class="mini"><ha-icon icon="mdi:star" style="--mdc-icon-size:14px;color:var(--fh-star)"></ha-icon>${p.points.balance}${this.money?.(p.points.balance) ? html` · ${this.money(p.points.balance)}` : nothing}</span>` : nothing}
           ${p.points?.streak > 0 ? html`<span class="mini streak" title=${t(this.lang, 'streak_days', { n: p.points.streak })}><ha-icon icon="mdi:fire"></ha-icon>${p.points.streak}</span>` : nothing}
         </div>
         ${this._week(p)}
+        ${this._goal(p)}
       </div>
       ${total > 0 && done === total && this.isToday !== false ? this._allDone(p, done) : nothing}
       <div class="periods">
