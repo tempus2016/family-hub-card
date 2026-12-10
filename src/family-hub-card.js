@@ -24,6 +24,8 @@ import { loadPinHash, savePinHash, hashPin, checkPin } from './data/pin.js';
 import { pendingCompletions } from './data/approvals.js';
 import { boardItems, claim } from './data/bounties.js';
 import { whoseTurn } from './data/rotations.js';
+import { todayDigest } from './data/today.js';
+import { progressOf } from './data/tasks.js';
 import './screens/ambient-screen.js';
 import { ambientDigest, isDimmed, sourceKind } from './data/ambient.js';
 import { listPhotos, photoUrl } from './data/photos.js';
@@ -159,6 +161,20 @@ class FamilyHubCard extends LitElement {
       ha-card.wall { background: var(--fh-page); background: var(--fh-wall) center / cover no-repeat, var(--fh-page); }
       ha-card.wall .app { background: color-mix(in srgb, var(--fh-page) 58%, transparent); }
       ha-card.wall .rail { background: color-mix(in srgb, var(--fh-rail) 72%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+      ha-card.strip { padding: 10px 12px; display: grid; gap: 6px; }
+      .strip .sh { display: flex; align-items: baseline; gap: 10px; padding: 2px 4px 4px; }
+      .strip .sh .name { font-family: var(--fh-serif); font-size: 20px; }
+      .strip .sh .time { color: var(--fh-text-2); font-size: 15px; }
+      .strip .row { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 10px; background: var(--tint); border-radius: var(--fh-radius-s); padding: 6px 10px 6px 6px; min-height: 48px; }
+      .strip .row.me { outline: 2px solid var(--pc); outline-offset: -2px; }
+      .strip .av { position: relative; overflow: visible; }
+      .strip .av img { border-radius: 50%; }
+      .strip .nm { font-weight: 600; font-size: 15px; }
+      .strip .ev { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+      .strip .ev small { color: var(--fh-text-2); margin-left: 4px; }
+      .strip .ev b { color: var(--pc); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+      .strip .ch { font-size: 13px; font-weight: 600; background: var(--fh-page); border-radius: var(--fh-round, 999px); padding: 4px 10px; }
+      .strip .ch.all { background: var(--fh-ok); color: #fff; }
       .screen { flex: 1; min-height: 0; padding: 6px 24px 90px; position: relative; }
       .app[data-narrow='true'] .screen { padding: 4px 16px 90px; }
       .stale { font-size: 12px; color: var(--fh-star); padding: 0 0 8px; }
@@ -722,11 +738,14 @@ class FamilyHubCard extends LitElement {
     const tz = this._tz;
     const scheme = this._themeKey || 'light';
     const subtitle = resolveSubtitle(this._hass, this._config.header.subtitle);
-    const full = this._hub.model;
+    const me = this._me();
+    // My view: the signed-in person's column, card and events come first.
+    const full = me ? { ...this._hub.model, people: [...this._hub.model.people].sort((a, b) => (b.id === me) - (a.id === me)) } : this._hub.model;
+    if (this._config.layout === 'strip') return this._strip(full, now, lang, locale, tz, scheme, me);
     const visiblePeople = full.people.filter((p) => !this._hidden.has(p.id));
     const model = { ...full, people: visiblePeople };
     const filterable = full.people.filter((p) => !p.shared && !p.hidden);
-    const screen = this._config.screens.includes(this._screen) ? this._screen : 'calendar';
+    const screen = this._config.screens.includes(this._screen) ? this._screen : this._config.home;
 
     const wall = this._wallpaper();
     return html`
@@ -796,6 +815,36 @@ class FamilyHubCard extends LitElement {
           @pin-entered=${(e) => this._onPinEntered(e)} @pin-cancel=${() => this._onPinCancel()}></family-hub-pin-pad>
       </ha-card>
     `;
+  }
+
+  /** The person whose Home Assistant login this is, when `user:` says so. */
+  _me() {
+    const u = this._hass?.user;
+    if (!this._config.myView || !u) return null;
+    const keys = [u.id, u.name].filter(Boolean).map((x) => String(x).toLowerCase());
+    return this._config.people.find((p) => p.user && keys.includes(p.user.toLowerCase()))?.id || null;
+  }
+
+  /** `layout: strip`: one compact row per person, for a phone dashboard. */
+  _strip(model, now, lang, locale, tz, scheme, me) {
+    const d = todayDigest(model, now, tz);
+    return html`<ha-card class="strip">
+      ${this._config.familyName || this._config.header.clock ? html`<div class="sh">
+        ${this._config.familyName ? html`<span class="name">${this._config.familyName}</span>` : nothing}
+        ${this._config.header.clock ? html`<span class="time">${formatTime(now, locale, tz)}</span>` : nothing}
+        ${this._weather()}
+      </div>` : nothing}
+      ${d.people.map(({ person: p, current, next }) => {
+        const e = current || next[0];
+        const { done, total } = progressOf(p);
+        return html`<div class="row ${p.id === me ? 'me' : ''}" style=${personStyle(p.color, scheme)} data-person=${p.id}>
+          <span class="av">${p.picture ? html`<img src=${p.picture} alt="" />` : p.initials}${this._presenceDot(p)}</span>
+          <span class="nm">${p.name}</span>
+          <span class="ev">${e ? html`${current ? html`<b>${t(lang, 'now')}</b> ` : nothing}${e.summary} <small>${formatTime(e.start, locale, tz)}</small>` : html`<small>${t(lang, 'free_today')}</small>`}</span>
+          ${total ? html`<span class="ch ${done === total ? 'all' : ''}">✓ ${done}/${total}</span>` : nothing}
+        </div>`;
+      })}
+    </ha-card>`;
   }
 
   _countdowns(now) {
@@ -873,6 +922,7 @@ class FamilyHubCard extends LitElement {
           .model=${model} .now=${now} .tz=${tz} .lang=${lang} .locale=${locale} .scheme=${scheme}
           .countdowns=${this._countdowns(now)} .leaveBy=${this._config.leaveBy} .hass=${this._hass}
           .turns=${this._turns(this._hub.model.people, now)}
+          .me=${this._me()}
           .review=${this._config.weekReview && reviewTime(now, tz, localParts(now, tz).hour) ? weekReview(model.people, this._activity(), now, tz, this._config.weekStart) : null}
           @open-screen=${(e) => this._setScreen(e.detail.screen)}
         ></family-hub-today-screen>`;

@@ -37,6 +37,30 @@ export const CALENDAR_VIEWS = ['schedule', 'three', 'week', 'month', 'day', 'age
 // What the old single `view` meant, now that the calendar has its own picker.
 const LEGACY_VIEW = { agenda: 'day', week: 'week', columns: 'schedule' };
 const HOMES = ['today', 'calendar', 'tasks', 'meals', 'lists', 'house', 'rewards'];
+const LAYOUTS = ['full', 'strip'];
+const NEEDS = {
+  meals: '`meals_calendar`',
+  lists: '`lists`, `notes`, `family_jobs` or `vote`',
+  house: '`buttons`',
+  rewards: '`taskmate_rewards`',
+};
+
+/** `screens:` picks and orders the rail. Settings always comes last. */
+function chooseScreens(raw, available) {
+  if (raw == null) return [...available];
+  if (!Array.isArray(raw) || !raw.length) throw new Error('family-hub-card: `screens` must be a list such as [tasks, calendar, meals]');
+  const out = [];
+  for (const item of raw) {
+    const s = String(item).toLowerCase();
+    if (s === 'settings') continue;
+    if (!HOMES.includes(s)) throw new Error(`family-hub-card: unknown screen "${item}" in \`screens\` — expected some of ${HOMES.join(', ')}`);
+    if (!available.includes(s)) throw new Error(`family-hub-card: \`screens\` lists "${s}", which needs ${NEEDS[s]}`);
+    if (out.includes(s)) throw new Error(`family-hub-card: \`screens\` lists "${s}" twice`);
+    out.push(s);
+  }
+  if (!out.length) throw new Error('family-hub-card: `screens` needs at least one screen besides settings');
+  return out;
+}
 const THEMES = ['auto', 'ha', ...THEME_IDS];
 const TIME_RE = /^([01]?\d|2[0-3]):[0-5]\d$/;
 const WEEK_STARTS = ['monday', 'sunday', 'today'];
@@ -173,6 +197,8 @@ export function normaliseConfig(raw) {
       points: p.points || null,
       picture: p.picture || null,
       person: p.person || null,
+      // The Home Assistant user (name or id) who is this person, for "my view".
+      user: p.user != null ? String(p.user) : null,
       shared: false,
     };
   });
@@ -251,13 +277,19 @@ export function normaliseConfig(raw) {
     throw new Error(`family-hub-card: \`taskmate_bounties\` must be a sensor.* entity (got "${cfg.taskmate_bounties}")`);
   }
   if (cfg.taskmate_rewards) screens.push('rewards');
-  screens.push('settings');
+  const railScreens = chooseScreens(cfg.screens, screens);
+  railScreens.push('settings');
+  if (cfg.layout != null && !LAYOUTS.includes(cfg.layout)) {
+    throw new Error(`family-hub-card: unknown \`layout\` "${cfg.layout}" — expected one of ${LAYOUTS.join(', ')}`);
+  }
 
   return {
     view,
     calendarView,
-    home: screens.includes(home) ? home : 'calendar',
-    screens,
+    home: railScreens.includes(home) ? home : railScreens.includes('calendar') ? 'calendar' : railScreens[0],
+    screens: railScreens,
+    layout: cfg.layout || 'full',
+    myView: cfg.my_view !== false,
     familyName: cfg.family_name ? String(cfg.family_name) : null,
     choreCalendars,
     hideCompleted: Boolean(cfg.hide_completed),
