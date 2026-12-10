@@ -320,6 +320,35 @@ Portuguese and German) and 12- or 24-hour time. Avatars come from the person's p
 a picture URL, or TaskMate's avatar. Fonts are Lora and Outfit (SIL OFL),
 embedded in the bundle.
 
+### Wallpaper and photo frame
+
+`wallpaper` puts a picture or gradient behind the board, with the rail and
+background turned to frosted glass so the panels stay readable. It takes a
+picture URL (`/local/garden.jpg`), a CSS gradient, an `image.*` or `camera.*`
+entity, or a `media-source://` picture from your Media folder.
+
+`ambient` turns the tablet into a photo frame after a quiet spell: a slow
+cross-fading slideshow with the clock, the date and weather, what is on now,
+what is next, dinner, and how many chores each child has left. A tap anywhere
+brings the board back on its home screen (the tap never lands on a button
+underneath). A dim window lowers the frame's brightness overnight so a
+hallway tablet does not light the house.
+
+```yaml
+wallpaper: linear-gradient(160deg, #2b3a55, #c98b6b)
+ambient:
+  after: 300                                     # seconds without a touch (30 or more)
+  photos: media-source://media_source/local/family   # a Media folder, a URL, an image.* entity, or a list of them
+  interval: 30                                   # seconds per photo
+  dim_start: "22:00"
+  dim_end: "06:30"
+  dim: 0.25                                      # brightness while dimmed, 0 to 1
+```
+
+`ambient: true` uses the defaults with no photos (a dark backdrop). A Media
+folder is listed once every half hour (its top level only), and each picture's
+signed address is fetched just before it shows.
+
 ## Install
 
 Family Hub Card is in the default HACS store — no custom repository needed.
@@ -384,6 +413,8 @@ people:
 | `taskmate_chores` | — | TaskMate's chores sensor: completed-today rows, approval state, chore icons, stars and which chores need a note, photo or count |
 | `taskmate_activity` | `sensor.taskmate_activity` | TaskMate's activity sensor, for the week dots. Found automatically when `taskmate_chores` is set |
 | `sound` | `false` | A short sound on each tick and when a column is all done. Also a per-device setting |
+| `wallpaper` | — | A picture URL, gradient, `image.*`/`camera.*` entity or `media-source://` picture behind the board. See Wallpaper and photo frame |
+| `ambient` | — | Photo frame after a quiet spell: `after`, `photos`, `interval`, `dim_start`, `dim_end`, `dim` |
 | `taskmate_bounties` | `sensor.taskmate_bounties` | TaskMate's bounty sensor, for Up for grabs on Tasks. Found automatically when `taskmate_chores` is set |
 | `rotations` | — | Jobs that pass round the family: `name`, `people`, `every` (day or week), `start`, `icon`. See Tasks |
 | `taskmate_approvals` | `sensor.taskmate_pending_approvals` | TaskMate's pending approvals sensor, for the waiting pile on Tasks. Found automatically when `taskmate_chores` is set |
