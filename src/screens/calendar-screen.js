@@ -354,7 +354,7 @@ export class FamilyHubCalendarScreen extends LitElement {
     const open = this._expanded.has(event.id);
     const past = this._isTodayVisible() && !event.allDay && isSameLocalDay(event.start, this.now, this.tz) && event.end < this.now;
     const bday = this.eventIcons !== false && isBirthday(event.summary);
-    return html`<div class="card ${past ? 'past' : ''} ${chore?.done ? 'done' : ''} ${clash ? 'clash' : ''} ${bday ? 'bday' : ''}" style=${this._style(person)}
+    return html`<div part="event" class="card ${past ? 'past' : ''} ${chore?.done ? 'done' : ''} ${clash ? 'clash' : ''} ${bday ? 'bday' : ''}" style=${this._style(person)}
         @click=${(e) => { if (!e.target.closest('button')) this._toggle(event.id); }}>
       ${showWhen ? html`<div class="when">${this._range(event, day).split(' – ')[0]}</div>` : nothing}
       <div class="t">${chore ? renderTick(this.ticks, person, chore, { inline: true }) : this._icon(event)}<span class="name">${event.summary}</span>${chore ? renderBadge(this.lang, chore, { inline: true }) : nothing}</div>
@@ -416,7 +416,7 @@ export class FamilyHubCalendarScreen extends LitElement {
         ${this._extras(d, findClashes(this._rowsOn(timeline, d)))}
         <div class="allday">
           ${this._mealsOn(d).map((m) => html`<div class="meal" style="--tint:var(--fh-surface)">${m.summary}</div>`)}
-          ${this._rowsOn(timeline, d).filter((r) => r.allDay).map((r) => (r.kind === 'chores' ? this._chorePill(r) : html`<div class="pillev" style=${this._style(r.person)}>${r.event.summary}</div>`))}
+          ${this._rowsOn(timeline, d).filter((r) => r.allDay).map((r) => (r.kind === 'chores' ? this._chorePill(r) : html`<div part="all-day" class="pillev" style=${this._style(r.person)}>${r.event.summary}</div>`))}
         </div>
       </div>`)}
       <div class="gutter">${Array.from({ length: to - from + 1 }, (_, i) => html`<span style="top:${i * 2 * ROWH}px">${this._fmt(new Date(2000, 0, 1, from + i, 0))}</span>`)}</div>
@@ -430,7 +430,7 @@ export class FamilyHubCalendarScreen extends LitElement {
             const top = px(minsFrom(event.start));
             const h = Math.max(px(Math.max(30, (event.end - event.start) / 60000)) - 4, 26);
             const w = 100 / n;
-            return html`<div class="tev" style="${this._style(r.person)};top:${top}px;height:${h}px;left:${lane * w}%;width:calc(${w}% - 3px)"
+            return html`<div part="event" class="tev" style="${this._style(r.person)};top:${top}px;height:${h}px;left:${lane * w}%;width:calc(${w}% - 3px)"
                 @click=${(e) => { if (!e.target.closest('button')) this._toggle(event.id); }}>
               <b>${r.chore ? renderTick(this.ticks, r.person, r.chore, { inline: true }) : nothing}${event.summary}</b>
               ${h > 40 ? this._range(r.event) : nothing}

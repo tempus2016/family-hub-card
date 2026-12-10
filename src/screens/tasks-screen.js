@@ -299,7 +299,7 @@ export class FamilyHubTasksScreen extends LitElement {
     const groups = groupTasks(p, this.tz || 'UTC');
     const compact = !p.points;
     const perPct = (k) => { const l = groups[k]; return l.length ? Math.round((l.filter((x) => x.done).length / l.length) * 100) : 0; };
-    return html`<div class="pcol" style=${personStyle(p.color, this.scheme)}>
+    return html`<div part="column" class="pcol" style=${personStyle(p.color, this.scheme)}>
       <div class="ph">
         ${this._avatar(p)}
         <span class="nm">${p.name}</span>
@@ -353,7 +353,7 @@ export class FamilyHubTasksScreen extends LitElement {
   _tile(p, task, compact) {
     const pending = this.ticks.isPending(p.id, task.id);
     const done = task.done || pending;
-    return html`<div class="tile ${done ? 'done' : ''} ${compact ? 'compact' : ''}">
+    return html`<div part="tile" class="tile ${done ? 'done' : ''} ${compact ? 'compact' : ''}">
       <div class="hero"><ha-icon icon=${task.icon}></ha-icon></div>
       <div>
         <div class="n">${task.summary}</div>

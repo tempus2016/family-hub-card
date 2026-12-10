@@ -45,6 +45,25 @@ const NEEDS = {
   rewards: '`taskmate_rewards`',
 };
 
+/** `variables:` — theme tokens by name, with or without the leading `--fh-`. */
+function normaliseVariables(raw) {
+  if (raw == null) return null;
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw new Error('family-hub-card: `variables` must be a mapping such as { fab: "#d33" }');
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    const name = k.startsWith('--') ? k : `--fh-${k.replace(/^fh-/, '')}`;
+    if (!/^--fh-[a-z0-9-]+$/.test(name)) throw new Error(`family-hub-card: \`variables\` key "${k}" is not a --fh-* name`);
+    if (v == null || typeof v === 'object') throw new Error(`family-hub-card: \`variables\` "${k}" needs a CSS value`);
+    out[name] = String(v);
+  }
+  return out;
+}
+
+function checkStyle(raw) {
+  if (typeof raw !== 'string') throw new Error('family-hub-card: `style` must be CSS text');
+  return raw;
+}
+
 /** `screens:` picks and orders the rail. Settings always comes last. */
 function chooseScreens(raw, available) {
   if (raw == null) return [...available];
@@ -289,6 +308,8 @@ export function normaliseConfig(raw) {
     home: railScreens.includes(home) ? home : railScreens.includes('calendar') ? 'calendar' : railScreens[0],
     screens: railScreens,
     layout: cfg.layout || 'full',
+    variables: normaliseVariables(cfg.variables),
+    style: cfg.style == null ? null : checkStyle(cfg.style),
     myView: cfg.my_view !== false,
     familyName: cfg.family_name ? String(cfg.family_name) : null,
     choreCalendars,

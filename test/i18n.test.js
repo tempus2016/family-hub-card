@@ -43,3 +43,23 @@ describe('pickLanguage', () => {
     expect(pickLanguage(undefined)).toBe('en');
   });
 });
+
+describe('every language', () => {
+  it('has every English key with the same placeholders, and nothing extra', async () => {
+    const { STRINGS } = await import('../src/i18n.js');
+    const ph = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
+    const en = STRINGS.en;
+    expect(Object.keys(STRINGS).sort()).toEqual(['de', 'en', 'es', 'fr', 'it', 'nl', 'pt']);
+    for (const [lang, table] of Object.entries(STRINGS)) {
+      const missing = Object.keys(en).filter((k) => !(k in table));
+      const extra = Object.keys(table).filter((k) => !(k in en));
+      const wrong = Object.keys(en).filter((k) => k in table && ph(table[k]) !== ph(en[k]));
+      expect({ lang, missing, extra, wrong }).toEqual({ lang, missing: [], extra: [], wrong: [] });
+    }
+  });
+
+  it('picks the new languages from hass', () => {
+    expect(['fr-FR', 'es', 'nl-BE', 'it-IT'].map((l) => pickLanguage({ language: l }))).toEqual(['fr', 'es', 'nl', 'it']);
+    expect(t('fr', 'all_done')).toBe('Tout est fait');
+  });
+});

@@ -54,6 +54,7 @@ const ENTITY_RE = /^[a-z_]+\.[a-z0-9_]+$/;
 const DAY_MS = 24 * 3600 * 1000;
 const PIN_UNLOCK_MS = 2 * 60 * 1000;
 const ACTIVITY = ['pointerdown', 'keydown', 'wheel'];
+const DATA_SCREENS = ['today', 'calendar', 'tasks'];
 
 /** Home Assistant weather conditions → Material Design icons. */
 export const WEATHER_ICONS = {
@@ -177,7 +178,16 @@ class FamilyHubCard extends LitElement {
       .strip .ch.all { background: var(--fh-ok); color: #fff; }
       .screen { flex: 1; min-height: 0; padding: 6px 24px 90px; position: relative; }
       .app[data-narrow='true'] .screen { padding: 4px 16px 90px; }
-      .stale { font-size: 12px; color: var(--fh-star); padding: 0 0 8px; }
+      .stale { font-size: 13px; color: var(--fh-text-2); padding: 0 0 8px; display: flex; align-items: center; gap: 6px; }
+      .stale ha-icon { --mdc-icon-size: 16px; color: var(--fh-star); }
+      .stale.down ha-icon { color: var(--fh-today); }
+      .skel { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 14px; }
+      .skel .sc { display: grid; gap: 10px; }
+      .skel i { display: block; height: 64px; border-radius: var(--fh-radius-s); background: var(--fh-surface); animation: fh-pulse 1.4s ease-in-out infinite; }
+      .skel i.h { height: 34px; width: 60%; }
+      .skel i.s { height: 40px; width: 80%; }
+      @keyframes fh-pulse { 50% { opacity: .45; } }
+      @media (prefers-reduced-motion: reduce) { .skel i { animation: none; } }
       .fab { position: absolute; right: 22px; bottom: 22px; width: 56px; height: 56px; border-radius: 50%; background: var(--fh-fab); color: #fff; font-size: 30px; display: grid; place-items: center; box-shadow: 0 8px 24px rgba(45,108,223,.35); }
       .app[data-narrow='true'] .fab { bottom: 86px; }
       .loading { padding: 24px 26px; color: var(--fh-text-2); font-size: 16px; }
@@ -277,7 +287,8 @@ class FamilyHubCard extends LitElement {
       setHaTheme(haTheme((name) => style.getPropertyValue(name), Boolean(darkMode)));
     }
     const key = themeKey(id, s.tint || c.tint);
-    const vars = hostVars(key, { font: s.font || c.font, corners: s.corners || c.corners, textSize: s.textSize || c.textSize });
+    // `variables` from the card config win over the theme, on every theme.
+    const vars = { ...hostVars(key, { font: s.font || c.font, corners: s.corners || c.corners, textSize: s.textSize || c.textSize }), ...(c.variables || {}) };
     const sig = JSON.stringify([key, vars]);
     if (sig === this._themeSig) return;
     this._themeSig = sig;
@@ -751,14 +762,14 @@ class FamilyHubCard extends LitElement {
     return html`
       <ha-card class=${wall ? 'wall' : ''} style=${wall ? `--fh-wall:${wall}` : ''}>
         <div class="app" data-narrow=${String(this._narrow)}>
-          <nav class="rail">
+          <nav class="rail" part="rail">
             <div class="logo">${(this._config.familyName || 'F').trim()[0].toUpperCase()}</div>
             ${this._config.screens.filter((s) => s !== 'settings').map((s) => this._railButton(s, screen, lang))}
             <span class="spacer"></span>
             ${this._railButton('settings', screen, lang)}
           </nav>
           <div class="main">
-            <header class="head">
+            <header class="head" part="header">
               <div class="title">
                 <span class="name">${this._title(now)}</span>
                 ${this._config.header.clock ? html`<span class="time">${formatTime(now, locale, tz)}</span>` : nothing}
@@ -782,11 +793,11 @@ class FamilyHubCard extends LitElement {
               ${this._chips()}
             </header>
             ${this._banner(lang)}
-            <div class="screen">
-              ${full.staleSince ? html`<div class="stale">${t(lang, 'last_updated', { time: formatTime(full.staleSince, locale, tz) })}</div>` : nothing}
-              ${this._renderScreen(screen, model, now, lang, locale, tz, scheme)}
+            <div class="screen" part="screen">
+              ${this._offline(full, lang, locale, tz)}
+              ${full.loaded === false && DATA_SCREENS.includes(screen) ? this._skeleton(screen) : this._renderScreen(screen, model, now, lang, locale, tz, scheme)}
               ${availableTypes(this._hass, this._config).length && screen !== 'settings'
-                ? html`<button class="fab" aria-label=${t(lang, 'add')} title=${t(lang, 'add')}
+                ? html`<button class="fab" part="fab" aria-label=${t(lang, 'add')} title=${t(lang, 'add')}
                     @click=${() => this._guarded(() => this.renderRoot.querySelector('family-hub-add-dialog')?.show())}>+</button>`
                 : nothing}
             </div>
@@ -817,6 +828,28 @@ class FamilyHubCard extends LitElement {
     `;
   }
 
+  /**
+   * Home Assistant unreachable, or a calendar failing: say how old the board
+   * is rather than leave a stale day looking current.
+   */
+  _offline(model, lang, locale, tz) {
+    const down = this._hass?.connected === false;
+    if (!down && !model.staleSince) return nothing;
+    const at = model.loadedAt;
+    const text = at
+      ? t(lang, down ? 'offline_from' : 'showing_from', { time: formatTime(at, locale, tz) })
+      : t(lang, 'last_updated', { time: formatTime(model.staleSince || new Date(), locale, tz) });
+    return html`<div class="stale ${down ? 'down' : ''}" role="status"><ha-icon icon=${down ? 'mdi:wifi-off' : 'mdi:cloud-alert'}></ha-icon>${text}</div>`;
+  }
+
+  /** Grey placeholder tiles in the shape of the screen while the first fetch runs. */
+  _skeleton(screen) {
+    const cols = screen === 'calendar' ? 3 : Math.max(1, Math.min(4, this._config.people.filter((p) => !p.hidden).length));
+    return html`<div class="skel" aria-busy="true" style="--cols:${cols}">
+      ${Array.from({ length: cols }, () => html`<div class="sc"><i class="h"></i><i></i><i></i><i class="s"></i></div>`)}
+    </div>`;
+  }
+
   /** The person whose Home Assistant login this is, when `user:` says so. */
   _me() {
     const u = this._hass?.user;
@@ -845,6 +878,20 @@ class FamilyHubCard extends LitElement {
         </div>`;
       })}
     </ha-card>`;
+  }
+
+  /** `style:` from the config, as a stylesheet inside the card. */
+  updated(changed) {
+    super.updated?.(changed);
+    const css = this._config?.style || '';
+    let el = this.renderRoot.querySelector('style[data-fh-user]');
+    if (!css) { el?.remove(); return; }
+    if (!el) {
+      el = document.createElement('style');
+      el.dataset.fhUser = '';
+      this.renderRoot.appendChild(el);
+    }
+    if (el.textContent !== css) el.textContent = css;
   }
 
   _countdowns(now) {
@@ -891,7 +938,7 @@ class FamilyHubCard extends LitElement {
   _chips() {
     const on = (this._config.header.chips || []).filter((c) => chipActive(c, this._hass));
     if (!on.length) return nothing;
-    return html`<div class="chips">${on.map((c) => html`<span class="chip" style=${c.color ? `--cc:${c.color}` : ''}>
+    return html`<div class="chips" part="chips">${on.map((c) => html`<span class="chip" style=${c.color ? `--cc:${c.color}` : ''}>
       ${c.icon || this._hass.states[c.entity]?.attributes?.icon ? html`<ha-icon icon=${c.icon || this._hass.states[c.entity].attributes.icon}></ha-icon>` : nothing}${chipLabel(c, this._hass)}</span>`)}</div>`;
   }
 
@@ -903,7 +950,7 @@ class FamilyHubCard extends LitElement {
     let dismissed = null;
     try { dismissed = window.localStorage.getItem('family-hub-banner'); } catch { /* private mode */ }
     if (dismissed === key) return nothing;
-    return html`<div class="banner" role="status" style=${b.color ? `--bc:${b.color}` : ''}>
+    return html`<div class="banner" part="banner" role="status" style=${b.color ? `--bc:${b.color}` : ''}>
       <ha-icon icon=${b.icon || 'mdi:alert-circle-outline'}></ha-icon><span>${bannerText(b, this._hass)}</span>
       <button @click=${() => { try { window.localStorage.setItem('family-hub-banner', key); } catch { /* private mode */ } this.requestUpdate(); }}>${t(lang, 'dismiss')}</button>
     </div>`;
@@ -918,7 +965,7 @@ class FamilyHubCard extends LitElement {
   _renderScreen(screen, model, now, lang, locale, tz, scheme) {
     switch (screen) {
       case 'today':
-        return html`<family-hub-today-screen
+        return html`<family-hub-today-screen exportparts="person-card, side-box"
           .model=${model} .now=${now} .tz=${tz} .lang=${lang} .locale=${locale} .scheme=${scheme}
           .countdowns=${this._countdowns(now)} .leaveBy=${this._config.leaveBy} .hass=${this._hass}
           .turns=${this._turns(this._hub.model.people, now)}
@@ -927,7 +974,7 @@ class FamilyHubCard extends LitElement {
           @open-screen=${(e) => this._setScreen(e.detail.screen)}
         ></family-hub-today-screen>`;
       case 'tasks':
-        return html`<family-hub-tasks-screen
+        return html`<family-hub-tasks-screen exportparts="column, tile"
           .model=${model} .now=${now} .tz=${tz} .lang=${lang} .scheme=${scheme}
           .isToday=${true} .hideCompleted=${Boolean(this._settings.hideCompleted)}
           .confirmWindow=${this._config.confirmWindow} .readOnly=${false} .week=${this._week()}
@@ -983,7 +1030,7 @@ class FamilyHubCard extends LitElement {
           @settings-change=${(e) => this._onSettingsChange(e)}
         ></family-hub-settings-screen>`;
       default:
-        return html`<family-hub-calendar-screen
+        return html`<family-hub-calendar-screen exportparts="event, all-day"
           .model=${model} .mode=${this._calView} .now=${now} .locale=${locale} .lang=${lang} .tz=${tz} .scheme=${scheme}
           .startOffset=${this._startOffset} .offsetDays=${this._calView === 'month' ? this._monthShift : this._offset}
           .monthShift=${this._monthShift} .weekStart=${this._config.weekStart}
