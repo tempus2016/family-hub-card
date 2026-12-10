@@ -131,6 +131,14 @@ the tablet sleeps and shows on the tile as "running · 4:12".
 This works for children who are not linked to their own Home Assistant
 account, the same rule TaskMate's kiosk card follows.
 
+Chores waiting for a parent show as a "Waiting for a parent · 2" button above
+the columns. It opens the waiting pile with each chore's photo and note, and
+Approve or Redo for each. TaskMate only lets a parent approve, so the tablet
+has to be signed in to Home Assistant as an admin or as a user listed as a
+TaskMate parent; anyone else sees a message saying so. The card finds
+TaskMate's `sensor.taskmate_pending_approvals` by itself when `taskmate_chores`
+is set, or set `taskmate_approvals`.
+
 ![Tasks board](images/tasks-tablet.png)
 
 On a phone the rail becomes a bottom bar and the columns stack:
@@ -259,6 +267,13 @@ Theme, night theme, type, corners, text size and colour strength, plus home
 screen, calendar view and hide-completed, stored per device so the wall tablet
 can stay dark and open on Tasks while your phone does something else.
 
+**Parent PIN.** Settings → Parent PIN sets a 4 to 8 digit PIN on that device.
+Once set, the tablet asks for it before opening Settings, adding or changing
+an event, and opening the approvals pile, and stays unlocked for two minutes
+after. It keeps small children out of the parent controls; it is not a
+password, since anyone who can edit the dashboard or clear the browser's
+storage can get past it. Only a salted hash is stored, on that device alone.
+
 ### Themes
 
 Ten built-in themes: **Skylight** and **Skylight Dark** (the original look),
@@ -342,6 +357,7 @@ people:
 | `taskmate_chores` | — | TaskMate's chores sensor: completed-today rows, approval state, chore icons, stars and which chores need a note, photo or count |
 | `taskmate_activity` | `sensor.taskmate_activity` | TaskMate's activity sensor, for the week dots. Found automatically when `taskmate_chores` is set |
 | `sound` | `false` | A short sound on each tick and when a column is all done. Also a per-device setting |
+| `taskmate_approvals` | `sensor.taskmate_pending_approvals` | TaskMate's pending approvals sensor, for the waiting pile on Tasks. Found automatically when `taskmate_chores` is set |
 | `taskmate_rewards` | — | TaskMate's rewards sensor. Adds the Rewards screen |
 | `meals_calendar` | — | A calendar whose events show as a meal pill at the top of each day, and the Meals screen |
 | `meal_slots` | all three | Which of `breakfast`, `lunch`, `dinner` the Meals screen shows |

@@ -18,6 +18,10 @@ import './screens/meals-screen.js';
 import './screens/lists-screen.js';
 import './screens/house-screen.js';
 import './screens/kitchen-timers.js';
+import './screens/pin-pad.js';
+import './screens/approvals-sheet.js';
+import { loadPinHash, savePinHash, hashPin, checkPin } from './data/pin.js';
+import { pendingCompletions } from './data/approvals.js';
 import { chipActive, chipLabel, bannerText, bannerKey } from './data/status.js';
 import { whereIs } from './data/presence.js';
 import { goalProgress, pace, money, weekReview, reviewTime } from './data/review.js';
@@ -41,6 +45,7 @@ import './editor/family-hub-card-editor.js';
 
 const ENTITY_RE = /^[a-z_]+\.[a-z0-9_]+$/;
 const DAY_MS = 24 * 3600 * 1000;
+const PIN_UNLOCK_MS = 2 * 60 * 1000;
 
 /** Home Assistant weather conditions → Material Design icons. */
 export const WEATHER_ICONS = {
@@ -379,7 +384,80 @@ class FamilyHubCard extends LitElement {
     this._returnTimer = setTimeout(() => this._goHome(), secs * 1000);
   }
 
+  /**
+   * Resolves true when no parent PIN is set on this device, when it was
+   * entered in the last two minutes, or once the right PIN goes in.
+   */
+  _requirePin() {
+    const hash = loadPinHash(this._storage, this._config);
+    if (!hash || Date.now() < (this._unlockedUntil || 0)) return Promise.resolve(true);
+    this._pinResolve?.(false);
+    return new Promise((resolve) => {
+      this._pinResolve = resolve;
+      this.renderRoot.querySelector('family-hub-pin-pad')?.show('check');
+    });
+  }
+
+  async _onPinEntered(e) {
+    const pad = e.target;
+    if (pad.mode === 'set') {
+      savePinHash(this._storage, this._config, await hashPin(e.detail.pin, this._config));
+      this._unlockedUntil = Date.now() + PIN_UNLOCK_MS;
+      pad.close();
+      this.requestUpdate();
+      return;
+    }
+    if (!(await checkPin(e.detail.pin, loadPinHash(this._storage, this._config), this._config))) {
+      pad.wrong();
+      return;
+    }
+    this._unlockedUntil = Date.now() + PIN_UNLOCK_MS;
+    pad.close();
+    const resolve = this._pinResolve;
+    this._pinResolve = null;
+    resolve?.(true);
+  }
+
+  _onPinCancel() {
+    const resolve = this._pinResolve;
+    this._pinResolve = null;
+    resolve?.(false);
+  }
+
+  async _onPinAction(action) {
+    if (!(await this._requirePin())) return;
+    if (action === 'remove') {
+      savePinHash(this._storage, this._config, null);
+      this.requestUpdate();
+      return;
+    }
+    this.renderRoot.querySelector('family-hub-pin-pad')?.show('set');
+  }
+
+  /** Runs `fn` once a parent has unlocked the device (or straight away with no PIN). */
+  async _guarded(fn) {
+    if (await this._requirePin()) fn();
+  }
+
+  _approvalsEntity() {
+    return this._config.taskmateApprovals
+      || (this._config.taskmateChores && this._hass.states['sensor.taskmate_pending_approvals'] ? 'sensor.taskmate_pending_approvals' : null);
+  }
+
+  async _openApprovals() {
+    if (!(await this._requirePin())) return;
+    const sheet = this.renderRoot.querySelector('family-hub-approvals-sheet');
+    if (sheet) sheet.open = true;
+    this._afterInteraction();
+  }
+
   _setScreen(screen) {
+    // Synchronous unless a PIN has to go in first.
+    if (screen === 'settings' && this._screen !== 'settings' && loadPinHash(this._storage, this._config)
+      && Date.now() >= (this._unlockedUntil || 0)) {
+      this._requirePin().then((ok) => { if (ok) this._setScreen(screen); });
+      return;
+    }
     // Meals pages by week from this week, whatever the calendar was showing.
     if (screen === 'meals' || this._screen === 'meals') this._offset = 0;
     this._screen = screen;
@@ -600,7 +678,7 @@ class FamilyHubCard extends LitElement {
               ${this._renderScreen(screen, model, now, lang, locale, tz, scheme)}
               ${availableTypes(this._hass, this._config).length && screen !== 'settings'
                 ? html`<button class="fab" aria-label=${t(lang, 'add')} title=${t(lang, 'add')}
-                    @click=${() => this.renderRoot.querySelector('family-hub-add-dialog')?.show()}>+</button>`
+                    @click=${() => this._guarded(() => this.renderRoot.querySelector('family-hub-add-dialog')?.show())}>+</button>`
                 : nothing}
             </div>
           </div>
@@ -614,6 +692,12 @@ class FamilyHubCard extends LitElement {
           .date=${new Date(now.getTime() + (this._calView === 'day' ? this._offset : 0) * DAY_MS)}
           @created=${() => this._hub?.refresh()}
         ></family-hub-add-dialog>
+        ${this._approvalsEntity() ? html`<family-hub-approvals-sheet
+          .hass=${this._hass} .entity=${this._approvalsEntity()} .people=${full.people}
+          .lang=${lang} .locale=${locale} .tz=${tz} .scheme=${scheme}
+        ></family-hub-approvals-sheet>` : nothing}
+        <family-hub-pin-pad .lang=${lang}
+          @pin-entered=${(e) => this._onPinEntered(e)} @pin-cancel=${() => this._onPinCancel()}></family-hub-pin-pad>
       </ha-card>
     `;
   }
@@ -701,6 +785,8 @@ class FamilyHubCard extends LitElement {
           .isToday=${true} .hideCompleted=${Boolean(this._settings.hideCompleted)}
           .confirmWindow=${this._config.confirmWindow} .readOnly=${false} .week=${this._week()}
           .goals=${this._goals(model)} .money=${this._config.starValue ? (n) => this._money(n) : null}
+          .waiting=${this._approvalsEntity() ? pendingCompletions(this._hass, this._approvalsEntity()).length : 0}
+          @open-approvals=${() => this._openApprovals()}
           @chore-tap=${(e) => this._onChoreTap(e)}
           @chore-needs=${(e) => this._onChoreNeeds(e)}
           @all-done=${() => { if (this._settings.sound) playDone(); }}
@@ -741,6 +827,8 @@ class FamilyHubCard extends LitElement {
       case 'settings':
         return html`<family-hub-settings-screen
           .settings=${this._settings} .config=${this._config} .lang=${lang}
+          .hasPin=${Boolean(loadPinHash(this._storage, this._config))}
+          @pin-action=${(e) => this._onPinAction(e.detail.action)}
           @settings-change=${(e) => this._onSettingsChange(e)}
         ></family-hub-settings-screen>`;
       default:
@@ -751,7 +839,7 @@ class FamilyHubCard extends LitElement {
           .inlineChores=${this._config.inlineChores}
           .forecast=${this._forecast} .hass=${this._hass} .badges=${this._config.dayBadges}
           .eventIcons=${this._config.eventIcons} .countdowns=${this._countdowns(now)} .leaveBy=${this._config.leaveBy}
-          @edit-event=${(e) => this.renderRoot.querySelector('family-hub-add-dialog')?.edit(e.detail.event, e.detail.action)}
+          @edit-event=${(e) => this._guarded(() => this.renderRoot.querySelector('family-hub-add-dialog')?.edit(e.detail.event, e.detail.action))}
           @page=${(e) => this._page(e.detail.direction)}
           .confirmWindow=${this._config.confirmWindow} .readOnly=${!this._isToday}
           @chore-tap=${(e) => this._onChoreTap(e)}

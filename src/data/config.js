@@ -240,6 +240,9 @@ export function normaliseConfig(raw) {
   if (cfg.shopping_list != null && !/^todo\.[a-z0-9_]+$/.test(String(cfg.shopping_list))) {
     throw new Error(`family-hub-card: \`shopping_list\` must be a todo.* entity (got "${cfg.shopping_list}")`);
   }
+  if (cfg.taskmate_approvals != null && !/^sensor\.[a-z0-9_]+$/.test(String(cfg.taskmate_approvals))) {
+    throw new Error(`family-hub-card: \`taskmate_approvals\` must be a sensor.* entity (got "${cfg.taskmate_approvals}")`);
+  }
   if (cfg.taskmate_rewards) screens.push('rewards');
   screens.push('settings');
 
@@ -252,6 +255,9 @@ export function normaliseConfig(raw) {
     choreCalendars,
     hideCompleted: Boolean(cfg.hide_completed),
     taskmateRewards: cfg.taskmate_rewards || null,
+    // Chores waiting for a parent. With only the chores sensor set the card
+    // looks for TaskMate's default entity.
+    taskmateApprovals: cfg.taskmate_approvals || null,
     mealsCalendar: cfg.meals_calendar || null,
     mealSlots,
     mealFavourites,

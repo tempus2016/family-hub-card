@@ -28,6 +28,7 @@ export class FamilyHubTasksScreen extends LitElement {
     hideCompleted: { attribute: false },
     confirmWindow: { attribute: false },
     readOnly: { attribute: false },
+    waiting: { attribute: false },
     week: { attribute: false },
     goals: { attribute: false },
     money: { attribute: false },
@@ -36,6 +37,9 @@ export class FamilyHubTasksScreen extends LitElement {
   static styles = [
     shared,
     css`
+      .bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+      .wait { display: inline-flex; align-items: center; gap: 8px; min-height: var(--fh-touch, 44px); padding: 0 16px; border-radius: var(--fh-round, 999px); background: var(--fh-surface); color: var(--fh-text); font-weight: 600; font-size: 14px; outline: var(--fh-edge, none); }
+      .wait ha-icon { --mdc-icon-size: 20px; color: var(--fh-star); }
       .cols { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 14px; align-items: start; }
       .pcol { background: var(--tint-soft); border-radius: var(--fh-radius); padding: 16px 14px 14px; }
       .ph { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; }
@@ -138,7 +142,9 @@ export class FamilyHubTasksScreen extends LitElement {
     if (!this.model) return nothing;
     const people = this.model.people.filter((p) => !p.shared && !p.hidden);
     const nowPart = this.isToday ? dayPart(this.now || new Date(), this.tz || 'UTC') : null;
-    return html`<div class="cols" style="--cols:${Math.min(this._cols, people.length || 1)}" data-cols=${this._cols}>
+    return html`${this.waiting ? html`<div class="bar"><button class="wait" @click=${() => this.dispatchEvent(new CustomEvent('open-approvals'))}>
+        <ha-icon icon="mdi:account-clock"></ha-icon>${t(this.lang, 'waiting_n', { n: this.waiting })}</button></div>` : nothing}
+      <div class="cols" style="--cols:${Math.min(this._cols, people.length || 1)}" data-cols=${this._cols}>
       ${people.map((p) => this._column(p, nowPart))}
     </div>`;
   }
