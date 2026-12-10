@@ -207,3 +207,70 @@ describe('rewards screen', () => {
     expect($(el, '.rw').textContent).toMatch(/Requested/);
   });
 });
+
+describe('calendar: multi-day events', () => {
+  // NOW is Sun 18 Oct 11:00 BST; the schedule week runs Mon 12 to Sun 18.
+  const holiday = ev('hol', 'Test holiday', '2026-10-09T23:00:00Z', '2026-10-13T23:00:00Z', { allDay: true }); // Sat 10 to Wed 14 exclusive
+  const night = ev('ns', 'Night shift', '2026-10-17T21:00:00Z', '2026-10-18T06:00:00Z'); // Sat 22:00 to Sun 07:00
+  const multi = { ...model, people: [{ ...ana, events: [...ana.events, holiday, night] }, fam] };
+
+  it('shows a holiday that started before the week on each day it covers, not on its end date', async () => {
+    const el = await mount('family-hub-calendar-screen', { model: multi, mode: 'schedule', startOffset: -6, offsetDays: 0 });
+    const has = $$(el, '.day').map((d) => d.textContent.includes('Test holiday'));
+    expect(has).toEqual([true, true, false, false, false, false, false]);
+  });
+
+  it('shows an overnight event on both days, with the end time only on the second', async () => {
+    const el = await mount('family-hub-calendar-screen', { model: multi, mode: 'schedule', startOffset: -6, offsetDays: 0 });
+    const cols = $$(el, '.day');
+    const sat = [...cols[5].querySelectorAll('.card')].find((c) => c.textContent.includes('Night shift'));
+    const sun = [...cols[6].querySelectorAll('.card')];
+    expect(sat.querySelector('.w').textContent).toContain('22:00 – 07:00');
+    expect(sun[0].textContent).toContain('Night shift');
+    expect(sun[0].querySelector('.w').textContent.trim()).toBe('– 07:00');
+    expect(sun[0].classList.contains('past')).toBe(false);
+  });
+
+  it('sorts the continuation first in Day view and leaves the now-line where it was', async () => {
+    const el = await mount('family-hub-calendar-screen', { model: multi, mode: 'day', startOffset: 0, offsetDays: 0 });
+    const items = [...$(el, '.daylist').children].map((c) => (c.classList.contains('now') ? 'NOW' : c.querySelector('.t').textContent.trim()));
+    expect(items).toEqual(['Night shift', 'Make bed', 'NOW', 'Dentist', 'Zoo trip']);
+    expect($(el, '.daylist .card .when').textContent.trim()).toBe('– 07:00');
+  });
+
+  it('labels a day the event covers whole as all day', async () => {
+    const long = ev('long', 'Long shift', '2026-10-16T21:00:00Z', '2026-10-18T06:00:00Z');
+    const m = { ...model, people: [{ ...ana, events: [long] }] };
+    const el = await mount('family-hub-calendar-screen', { model: m, mode: 'schedule', startOffset: -6, offsetDays: 0 });
+    const cols = $$(el, '.day');
+    expect(cols[5].querySelector('.card .w').textContent.trim()).toBe('All day');
+    expect(cols[6].querySelector('.card .w').textContent.trim()).toBe('– 07:00');
+  });
+
+  it('places the start-day segment in the week grid, clipped, and the rest in the all-day strip', async () => {
+    const el = await mount('family-hub-calendar-screen', { model: multi, mode: 'week', startOffset: -6, offsetDays: 0 });
+    expect($(el, '.gutter span').textContent).toBe('07:00');
+    const rows = Number($(el, '.tgrid').getAttribute('style').match(/--rows:(\d+)/)[1]);
+    const cols = $$(el, '.tcol');
+    const tev = [...cols[5].querySelectorAll('.tev')].find((x) => x.textContent.includes('Night shift'));
+    expect(parseFloat(tev.style.top) + parseFloat(tev.style.height)).toBeLessThanOrEqual(rows * 34);
+    expect([...cols[6].querySelectorAll('.tev')].some((x) => x.textContent.includes('Night shift'))).toBe(false);
+    const strips = $$(el, '.allday');
+    expect(strips[6].textContent).toContain('Night shift');
+    expect(strips[0].textContent).toContain('Test holiday');
+    expect(strips[1].textContent).toContain('Test holiday');
+    expect(strips[2].textContent).not.toContain('Test holiday');
+  });
+
+  it('gives the event a chip in every month cell it covers', async () => {
+    const el = await mount('family-hub-calendar-screen', { model: multi, mode: 'month', monthShift: 0 });
+    const days = $$(el, '.mcell').filter((c) => c.textContent.includes('Test holiday')).map((c) => c.querySelector('.d').textContent);
+    expect(days).toEqual(['10', '11', '12', '13']);
+  });
+
+  it('puts a multi-day meal on every day it covers', async () => {
+    const meals = [ev('m2', 'Leftovers', '2026-10-15T23:00:00Z', '2026-10-17T23:00:00Z', { allDay: true })];
+    const el = await mount('family-hub-calendar-screen', { model: { ...model, meals }, mode: 'schedule', startOffset: -6, offsetDays: 0 });
+    expect($$(el, '.day').map((d) => !!d.querySelector('.meal'))).toEqual([false, false, false, false, true, true, false]);
+  });
+});

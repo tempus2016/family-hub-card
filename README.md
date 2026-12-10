@@ -38,7 +38,9 @@ event that is also a chore. **Week** is a timed grid with an hour gutter and
 cards sized by duration. **Month** is six weeks of chips; tap a day to open it.
 **Day** is one day's cards with a now-line. A shared family calendar shows once
 in a neutral colour, and a meals calendar shows as a pill at the top of each
-day. Tap an event for its full time, location and description.
+day. Tap an event for its full time, location and description. Multi-day
+events, such as a school holiday or an overnight shift, show on every day they
+cover.
 
 ![Week view](images/week-tablet.png)
 

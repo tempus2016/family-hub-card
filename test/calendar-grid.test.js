@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hourRange, lanes, monthGrid, monthStartOffset, eventsOn } from '../src/data/calendar-grid.js';
+import { hourRange, lanes, monthGrid, monthStartOffset, eventsOn, overlapsDay, startDaySegment, buildDays } from '../src/data/calendar-grid.js';
 
 const TZ = 'Europe/London';
 const ev = (s, e, id = s) => ({ id, start: new Date(s), end: new Date(e), allDay: false });
@@ -71,5 +71,88 @@ describe('eventsOn', () => {
     const map = eventsOn([ev('2026-10-18T13:00Z', '2026-10-18T14:00Z', 'zoo'), ev('2026-10-01T08:00Z', '2026-10-01T09:00Z', 'first')], g, TZ);
     expect(map.get(g.cells.find((c) => c.isToday).key).map((e) => e.id)).toEqual(['zoo']);
     expect(map.get(g.cells[3].key).map((e) => e.id)).toEqual(['first']);
+  });
+});
+
+// All-day events arrive as local midnights with an exclusive end.
+const allDay = (s, e, id = s) => ({ id, start: new Date(s), end: new Date(e), allDay: true });
+// Mon 19 Oct 2026 .. Tue 27 Oct 2026; the clocks go back on Sun 25.
+const WEEK = buildDays(new Date('2026-10-18T10:00:00Z'), TZ, 9, 1);
+const on = (e) => WEEK.filter((d) => overlapsDay(e, d.start, d.end)).map((d) => d.dayNum);
+
+describe('overlapsDay', () => {
+  it('puts a multi-day all-day event on every day it covers, not its exclusive end', () => {
+    // Mon 19 to Sat 24 exclusive: Mon..Fri.
+    expect(on(allDay('2026-10-18T23:00:00Z', '2026-10-23T23:00:00Z'))).toEqual([19, 20, 21, 22, 23]);
+  });
+
+  it('keeps a single-day all-day event on its day', () => {
+    expect(on(allDay('2026-10-19T23:00:00Z', '2026-10-20T23:00:00Z'))).toEqual([20]);
+  });
+
+  it('puts a timed event across midnight on both days', () => {
+    expect(on(ev('2026-10-19T21:00:00Z', '2026-10-20T06:00:00Z'))).toEqual([19, 20]);
+  });
+
+  it('keeps an event ending exactly at midnight on its start day', () => {
+    expect(on(ev('2026-10-19T19:00:00Z', '2026-10-19T23:00:00Z'))).toEqual([19]);
+  });
+
+  it('keeps a zero-length or end-less event on its start day', () => {
+    expect(on(ev('2026-10-20T09:00:00Z', '2026-10-20T09:00:00Z'))).toEqual([20]);
+    expect(on({ id: 'x', start: new Date('2026-10-20T09:00:00Z'), end: null, allDay: false })).toEqual([20]);
+  });
+
+  it('shows an event that started before the range on the days it still covers', () => {
+    expect(on(allDay('2026-10-15T23:00:00Z', '2026-10-20T23:00:00Z'))).toEqual([19, 20]);
+  });
+
+  it('covers the DST change day and stops at the end date', () => {
+    // Fri 23 to Tue 27 exclusive, across the clocks going back on Sun 25.
+    expect(on(allDay('2026-10-22T23:00:00Z', '2026-10-27T00:00:00Z'))).toEqual([23, 24, 25, 26]);
+  });
+});
+
+describe('startDaySegment', () => {
+  it('clips an overnight event to the end of its start day', () => {
+    const seg = startDaySegment(ev('2026-10-19T21:00:00Z', '2026-10-20T06:00:00Z', 'n'), TZ);
+    expect(seg.end.toISOString()).toBe('2026-10-19T23:00:00.000Z');
+    expect(seg.id).toBe('n');
+  });
+
+  it('leaves a same-day event alone', () => {
+    const e = ev('2026-10-19T09:00:00Z', '2026-10-19T10:00:00Z');
+    expect(startDaySegment(e, TZ)).toBe(e);
+  });
+
+  it('keeps the gutter from 7 for a 22:00-07:00 event, reaching midnight for its start day only', () => {
+    expect(hourRange([startDaySegment(ev('2026-10-19T21:00:00Z', '2026-10-20T06:00:00Z'), TZ)], TZ)).toEqual({ from: 7, to: 24 });
+  });
+});
+
+describe('monthGrid cell windows', () => {
+  it('gives every cell a start and end that meet the next cell', () => {
+    const g = monthGrid(new Date('2026-10-18T10:00:00Z'), TZ, 'monday', 0);
+    for (let i = 0; i < g.cells.length - 1; i += 1) {
+      expect(g.cells[i].end.getTime()).toBe(g.cells[i + 1].start.getTime());
+    }
+    const sun25 = g.cells.find((c) => c.inMonth && c.dayNum === 25);
+    expect(sun25.end - sun25.start).toBe(25 * 3600 * 1000);
+  });
+});
+
+describe('eventsOn multi-day', () => {
+  const g = monthGrid(new Date('2026-10-18T10:00:00Z'), TZ, 'monday', 0);
+  const cellsWith = (map, id) => g.cells.filter((c) => map.get(c.key).some((e) => e.id === id)).map((c) => c.dayNum);
+
+  it('puts a 5-day all-day event in 5 cells', () => {
+    const map = eventsOn([allDay('2026-10-18T23:00:00Z', '2026-10-23T23:00:00Z', 'hol')], g, TZ);
+    expect(cellsWith(map, 'hol')).toEqual([19, 20, 21, 22, 23]);
+  });
+
+  it('fills only the visible cells when the event starts before the grid', () => {
+    // Grid starts Mon 28 Sep; the event runs Thu 24 Sep to Wed 30 Sep exclusive.
+    const map = eventsOn([allDay('2026-09-23T23:00:00Z', '2026-09-29T23:00:00Z', 'early')], g, TZ);
+    expect(cellsWith(map, 'early')).toEqual([28, 29]);
   });
 });

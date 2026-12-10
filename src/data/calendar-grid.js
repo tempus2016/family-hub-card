@@ -7,13 +7,38 @@ export function hourRange(events, tz) {
   for (const e of events || []) {
     if (e.allDay) continue;
     const s = localParts(e.start, tz);
-    const en = localParts(e.end || e.start, tz);
+    const end = e.end || e.start;
+    const en = localParts(end, tz);
     from = Math.min(from, s.hour);
-    // An event ending at 22:40 needs the 22:00 row and the one after it.
-    const endHour = en.hour + (en.minute > 0 ? 1 : 0);
+    // An event ending at 22:40 needs the 22:00 row and the one after it. One
+    // ending on a later day (a segment clipped to midnight) runs to the bottom.
+    const endHour = end > e.start && !isSameLocalDay(e.start, end, tz) ? 24 : en.hour + (en.minute > 0 ? 1 : 0);
     to = Math.max(to, endHour);
   }
   return { from, to: Math.min(24, Math.max(to, from + 1)) };
+}
+
+/**
+ * Whether an event touches the local day [dayStart, dayEnd). The end is
+ * exclusive, so a holiday whose end date is Saturday stops on Friday and an
+ * event ending at midnight stays on its start day. A zero-length or end-less
+ * event counts on its start day only.
+ */
+export function overlapsDay(event, dayStart, dayEnd) {
+  if (!event?.start || !(event.start < dayEnd)) return false;
+  const { end } = event;
+  if (end && end > event.start) return end > dayStart;
+  return event.start >= dayStart;
+}
+
+/**
+ * The part of a timed event that falls on its start day, for placing it in
+ * the timed week: an overnight shift is drawn up to midnight and no further.
+ */
+export function startDaySegment(event, tz) {
+  if (!event?.end || event.allDay) return event;
+  const { end } = localDayWindow(event.start, tz);
+  return event.end > end ? { ...event, end } : event;
 }
 
 /**
@@ -105,10 +130,12 @@ export function monthGrid(now, tz, weekStart = 'monday', shift = 0) {
   const offset = monthStartOffset(now, tz, weekStart, shift);
   const cells = [];
   for (let i = 0; i < 42; i += 1) {
-    const { start } = localDayWindow(now, tz, 1, offset + i);
+    const { start, end } = localDayWindow(now, tz, 1, offset + i);
     const date = new Date(start.getTime() + 12 * 3600 * 1000);
     const p = localParts(date, tz);
     cells.push({
+      start,
+      end,
       key: `${p.year}-${p.month + 1}-${p.day}`,
       date,
       dayNum: p.day,
@@ -121,13 +148,12 @@ export function monthGrid(now, tz, weekStart = 'monday', shift = 0) {
   return { cells, label, year: tYear, month: tMonth, offset };
 }
 
-/** Map of cell key → events starting on that local day. */
-export function eventsOn(events, grid, tz) {
+/** Map of cell key → events on that local day, multi-day events in every cell they cover. */
+export function eventsOn(events, grid, _tz) {
   const map = new Map(grid.cells.map((c) => [c.key, []]));
-  for (const e of events || []) {
-    const p = localParts(e.start, tz);
-    const key = `${p.year}-${p.month + 1}-${p.day}`;
-    if (map.has(key)) map.get(key).push(e);
+  for (const c of grid.cells) {
+    const list = map.get(c.key);
+    for (const e of events || []) if (overlapsDay(e, c.start, c.end)) list.push(e);
   }
   return map;
 }
