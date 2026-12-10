@@ -7,6 +7,7 @@ import { normaliseLists, normaliseNotes, normaliseJobs } from './lists.js';
 import { normaliseChips, normaliseBanner } from './status.js';
 import { normaliseButtons } from './buttons.js';
 import { normaliseTimers } from './kitchen-timers.js';
+import { normaliseRotations } from './rotations.js';
 
 export const PALETTE = [
   '#4A9EFF', '#FF4A87', '#FFB84A', '#4ADE80',
@@ -243,6 +244,9 @@ export function normaliseConfig(raw) {
   if (cfg.taskmate_approvals != null && !/^sensor\.[a-z0-9_]+$/.test(String(cfg.taskmate_approvals))) {
     throw new Error(`family-hub-card: \`taskmate_approvals\` must be a sensor.* entity (got "${cfg.taskmate_approvals}")`);
   }
+  if (cfg.taskmate_bounties != null && !/^sensor\.[a-z0-9_]+$/.test(String(cfg.taskmate_bounties))) {
+    throw new Error(`family-hub-card: \`taskmate_bounties\` must be a sensor.* entity (got "${cfg.taskmate_bounties}")`);
+  }
   if (cfg.taskmate_rewards) screens.push('rewards');
   screens.push('settings');
 
@@ -267,6 +271,8 @@ export function normaliseConfig(raw) {
     familyJobs,
     buttons,
     timers: normaliseTimers(cfg.timers),
+    rotations: normaliseRotations(cfg.rotations, people.map((p) => p.name)),
+    taskmateBounties: cfg.taskmate_bounties || null,
     starValue: starValue(cfg.star_value),
     currency: cfg.currency ? currencyCode(cfg.currency) : null,
     weekReview: cfg.week_review !== false,

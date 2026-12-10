@@ -131,6 +131,33 @@ the tablet sleeps and shows on the tile as "running · 4:12".
 This works for children who are not linked to their own Home Assistant
 account, the same rule TaskMate's kiosk card follows.
 
+Tap a period ring (Morning, Afternoon, Evening, Chores) to start a routine:
+the open chores in that period fill the screen one at a time, with a big
+icon, "Step 2 of 5", and Done, Skip and Back buttons. Done goes through the
+same undo window as a tick, and a chore that needs a photo or a note opens its
+sheet as usual. Good for the morning rush, when "do your list" is too much.
+
+TaskMate's bounty board shows as **Up for grabs** above the columns: one-off
+jobs with their stars. Tap a job, then the child who wants it, and the card
+calls `taskmate.claim_bounty`; a claimed job shows "Ben's got it". The card
+finds `sensor.taskmate_bounties` when `taskmate_chores` is set, or set
+`taskmate_bounties`.
+
+**Whose turn.** `rotations` lists jobs that pass round the family, and the
+card works out whose turn it is from the date, so every tablet agrees and
+nothing is stored. It shows on Tasks and in a box on Today, with who is next:
+
+```yaml
+rotations:
+  - name: Feed the cat
+    people: [Ben, Malia, Vaiha]
+    icon: mdi:cat
+  - name: Bins out
+    people: [Ben, Malia]
+    every: week            # day (default) or week
+    start: 2026-01-05      # the first person's first turn; weekly turns change on this weekday
+```
+
 Chores waiting for a parent show as a "Waiting for a parent · 2" button above
 the columns. It opens the waiting pile with each chore's photo and note, and
 Approve or Redo for each. TaskMate only lets a parent approve, so the tablet
@@ -357,6 +384,8 @@ people:
 | `taskmate_chores` | — | TaskMate's chores sensor: completed-today rows, approval state, chore icons, stars and which chores need a note, photo or count |
 | `taskmate_activity` | `sensor.taskmate_activity` | TaskMate's activity sensor, for the week dots. Found automatically when `taskmate_chores` is set |
 | `sound` | `false` | A short sound on each tick and when a column is all done. Also a per-device setting |
+| `taskmate_bounties` | `sensor.taskmate_bounties` | TaskMate's bounty sensor, for Up for grabs on Tasks. Found automatically when `taskmate_chores` is set |
+| `rotations` | — | Jobs that pass round the family: `name`, `people`, `every` (day or week), `start`, `icon`. See Tasks |
 | `taskmate_approvals` | `sensor.taskmate_pending_approvals` | TaskMate's pending approvals sensor, for the waiting pile on Tasks. Found automatically when `taskmate_chores` is set |
 | `taskmate_rewards` | — | TaskMate's rewards sensor. Adds the Rewards screen |
 | `meals_calendar` | — | A calendar whose events show as a meal pill at the top of each day, and the Meals screen |

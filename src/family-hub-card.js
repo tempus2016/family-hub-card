@@ -22,6 +22,8 @@ import './screens/pin-pad.js';
 import './screens/approvals-sheet.js';
 import { loadPinHash, savePinHash, hashPin, checkPin } from './data/pin.js';
 import { pendingCompletions } from './data/approvals.js';
+import { boardItems, claim } from './data/bounties.js';
+import { whoseTurn } from './data/rotations.js';
 import { chipActive, chipLabel, bannerText, bannerKey } from './data/status.js';
 import { whereIs } from './data/presence.js';
 import { goalProgress, pace, money, weekReview, reviewTime } from './data/review.js';
@@ -439,6 +441,27 @@ class FamilyHubCard extends LitElement {
     if (await this._requirePin()) fn();
   }
 
+  _bountiesEntity() {
+    return this._config.taskmateBounties
+      || (this._config.taskmateChores && this._hass.states['sensor.taskmate_bounties'] ? 'sensor.taskmate_bounties' : null);
+  }
+
+  async _onBountyClaim({ bountyId, childId }) {
+    this._bountyError = '';
+    const res = await claim(this._hass, bountyId, childId);
+    if (!res.ok) this._bountyError = res.error;
+    this._afterInteraction();
+  }
+
+  /** Each rotation with the people whose turn it is now and next. */
+  _turns(people, now) {
+    const find = (name) => people.find((p) => p.name.toLowerCase() === name.toLowerCase()) || null;
+    return this._config.rotations.map((r) => {
+      const w = whoseTurn(r, now, this._tz);
+      return { name: r.name, icon: r.icon, now: find(w.now), next: find(w.next), nowName: w.now, nextName: w.next };
+    });
+  }
+
   _approvalsEntity() {
     return this._config.taskmateApprovals
       || (this._config.taskmateChores && this._hass.states['sensor.taskmate_pending_approvals'] ? 'sensor.taskmate_pending_approvals' : null);
@@ -776,6 +799,7 @@ class FamilyHubCard extends LitElement {
         return html`<family-hub-today-screen
           .model=${model} .now=${now} .tz=${tz} .lang=${lang} .locale=${locale} .scheme=${scheme}
           .countdowns=${this._countdowns(now)} .leaveBy=${this._config.leaveBy} .hass=${this._hass}
+          .turns=${this._turns(this._hub.model.people, now)}
           .review=${this._config.weekReview && reviewTime(now, tz, localParts(now, tz).hour) ? weekReview(model.people, this._activity(), now, tz, this._config.weekStart) : null}
           @open-screen=${(e) => this._setScreen(e.detail.screen)}
         ></family-hub-today-screen>`;
@@ -787,6 +811,9 @@ class FamilyHubCard extends LitElement {
           .goals=${this._goals(model)} .money=${this._config.starValue ? (n) => this._money(n) : null}
           .waiting=${this._approvalsEntity() ? pendingCompletions(this._hass, this._approvalsEntity()).length : 0}
           @open-approvals=${() => this._openApprovals()}
+          .bounties=${this._bountiesEntity() ? boardItems(this._hass, this._bountiesEntity(), this._hub.model.people) : []}
+          .bountyError=${this._bountyError || ''} .turns=${this._turns(this._hub.model.people, now)}
+          @bounty-claim=${(e) => this._onBountyClaim(e.detail)}
           @chore-tap=${(e) => this._onChoreTap(e)}
           @chore-needs=${(e) => this._onChoreNeeds(e)}
           @all-done=${() => { if (this._settings.sound) playDone(); }}

@@ -21,6 +21,7 @@ export class FamilyHubTodayScreen extends LitElement {
     scheme: { attribute: false },
     countdowns: { attribute: false },
     review: { attribute: false },
+    turns: { attribute: false },
     leaveBy: { attribute: false },
     hass: { attribute: false },
   };
@@ -110,6 +111,13 @@ export class FamilyHubTodayScreen extends LitElement {
           <div class="lab"><ha-icon icon="mdi:calendar-check-outline"></ha-icon>${t(this.lang, 'this_week')}</div>
           ${this.review.map((r) => html`<div class="it" style=${personStyle(r.person.color, this.scheme)}><span class="dot"></span>${r.person.name}
             <small>${r.done} ${t(this.lang, 'review_done')}${r.stars ? ` · ⭐ ${r.stars}` : ''}${r.streak > 1 ? ` · ${t(this.lang, 'streak_days', { n: r.streak })}` : ''}</small></div>`)}
+        </div>` : nothing}
+        ${this.turns?.length ? html`<div class="box">
+          <div class="lab"><ha-icon icon="mdi:rotate-3d-variant"></ha-icon>${t(this.lang, 'whose_turn')}</div>
+          ${this.turns.map((r) => html`<div class="it" style=${r.now?.color ? personStyle(r.now.color, this.scheme) : ''}>
+            <ha-icon icon=${r.icon} style="--mdc-icon-size:18px;color:var(--pc, var(--fh-text-2))"></ha-icon>${r.name}
+            <b>${r.now?.name || r.nowName}</b><small>${t(this.lang, 'turn_next', { name: r.next?.name || r.nextName })}</small>
+          </div>`)}
         </div>` : nothing}
         ${this.countdowns?.length ? html`<div class="box">
           <div class="lab"><ha-icon icon="mdi:timer-sand"></ha-icon>${t(this.lang, 'countdowns')}</div>
