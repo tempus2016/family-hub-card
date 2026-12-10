@@ -1,6 +1,6 @@
 import { LitElement, html, css, nothing } from 'lit';
-import { PALETTE, PALETTES, CALENDAR_VIEWS } from '../data/config.js';
-import { THEME_IDS, FONTS, CORNERS, TEXT_SIZES } from '../styles/theme.js';
+import { PALETTE, PALETTES, CALENDAR_VIEWS, normaliseConfig } from '../data/config.js';
+import { THEME_IDS, FONTS, CORNERS, TEXT_SIZES, palette } from '../styles/theme.js';
 
 const THEME_LABELS = {
   auto: 'Auto (follow Home Assistant)', ha: 'Home Assistant theme', light: 'Skylight', dark: 'Skylight Dark',
@@ -26,6 +26,8 @@ export class FamilyHubCardEditor extends LitElement {
     _config: { state: true },
     _proposed: { state: true },
     _calInfo: { state: true },
+    _pvWidth: { state: true },
+    _pvFrameW: { state: true },
   };
 
   static styles = css`
@@ -57,6 +59,12 @@ export class FamilyHubCardEditor extends LitElement {
     .cal .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .flag { font-size: 12px; color: var(--warning-color, #b8860b); flex-shrink: 0; }
     .flag.bad { color: var(--error-color, #d64545); }
+    .pv-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+    .pv-bar button.on { background: var(--primary-color); color: var(--text-primary-color, #fff); border-color: transparent; }
+    .sw { width: 30px; height: 30px; min-height: 30px; border-radius: 50%; padding: 0; border: 2px solid var(--divider-color); }
+    .sw.on { outline: 3px solid var(--primary-color); outline-offset: 1px; }
+    .pv-frame { overflow: hidden; border: 1px solid var(--divider-color); border-radius: 12px; }
+    .pv-inner { transform-origin: 0 0; }
     .calsum { font-size: 12px; color: var(--secondary-text-color); margin-top: 4px; }
   `;
 
@@ -137,6 +145,59 @@ export class FamilyHubCardEditor extends LitElement {
           Array.isArray(this.hass.states[id].attributes?.todays_completions),
       ) || null
     );
+  }
+
+  /**
+   * A live card at tablet or phone width, scaled to fit, with the themes as
+   * swatches beside it. Off until asked for: Home Assistant's own preview
+   * already shows the card at the dialog's width.
+   */
+  _preview(c) {
+    const sizes = [['', 'Preview off'], [1180, 'Tablet'], [390, 'Phone']];
+    let valid = true;
+    try { normaliseConfig(c); } catch { valid = false; }
+    const w = this._pvWidth;
+    const h = w > 600 ? 760 : 720;
+    const scale = w && this._pvFrameW ? Math.min(1, this._pvFrameW / w) : 1;
+    return html`<div class="group">
+      <div class="pv-bar">
+        ${sizes.map(([v, label]) => html`<button class=${(w || '') === v ? 'on' : ''} data-pv=${String(v)} @click=${() => { this._pvWidth = v || null; }}>${label}</button>`)}
+        ${w ? html`<span class="muted">Theme</span>${THEME_IDS.map((id) => html`<button class="sw ${c.theme === id ? 'on' : ''}" title=${THEME_LABELS[id] || id}
+            style="background:${palette(id).page};border-color:${palette(id).fab}" @click=${() => this._setCard('theme', id)}></button>`)}` : nothing}
+      </div>
+      ${w && valid ? html`<div class="pv-frame" style="height:${Math.round(h * scale)}px;max-width:${Math.round(w * scale) + 2}px">
+        <div class="pv-inner" style="width:${w}px;height:${h}px;transform:scale(${scale})"><family-hub-card></family-hub-card></div>
+      </div>` : nothing}
+      ${w && !valid ? html`<div class="muted">The preview starts once the card config is complete.</div>` : nothing}
+    </div>`;
+  }
+
+  updated(changed) {
+    super.updated?.(changed);
+    const card = this.renderRoot.querySelector('.pv-inner family-hub-card');
+    if (!card) { this._pvSig = null; this._pvRo?.disconnect(); this._pvRo = null; return; }
+    // No photo frame or idle timer inside the editor.
+    const cfg = { ...this._config, ambient: undefined };
+    const sig = JSON.stringify(cfg);
+    if (sig !== this._pvSig) {
+      this._pvSig = sig;
+      try { card.setConfig(cfg); } catch { /* shown as "starts once complete" */ }
+    }
+    if (this.hass && card.hass !== this.hass) card.hass = this.hass;
+    if (!this._pvRo) {
+      const frame = this.renderRoot.querySelector('.pv-frame');
+      this._pvRo = new ResizeObserver(([e]) => {
+        const fw = Math.round(e.contentRect.width);
+        if (fw && fw !== this._pvFrameW) this._pvFrameW = fw;
+      });
+      this._pvRo.observe(frame);
+    }
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this._pvRo?.disconnect();
+    this._pvRo = null;
   }
 
   _setCard(key, value) {
@@ -237,6 +298,7 @@ export class FamilyHubCardEditor extends LitElement {
     const errs = this._errors(c);
 
     return html`
+      ${this._preview(c)}
       <div class="group row">
         <label style="flex:2 1 220px">Family name (header)
           <input type="text" .value=${c.family_name || ''} placeholder="Shows today's date when empty"

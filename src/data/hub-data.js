@@ -26,7 +26,7 @@ export class HubData {
     this._lastTodo = { choresByPerson: {}, failures: [], failuresByPerson: {} };
     this._windowDays = null;
     this._startOffset = 0;
-    this.model = { people: [], staleSince: null, failures: [] };
+    this.model = { people: [], staleSince: null, failures: [], loaded: false, loadedAt: null };
   }
 
   get _tz() {
@@ -188,6 +188,10 @@ export class HubData {
     this.model = {
       ...this.model,
       staleSince: failures.length ? (this.model.staleSince || now) : null,
+      // The first answer, good or bad, ends the loading skeleton; loadedAt is
+      // the last time everything came back, for the offline banner.
+      loaded: true,
+      loadedAt: failures.length ? this.model.loadedAt || null : now,
       failures,
     };
 

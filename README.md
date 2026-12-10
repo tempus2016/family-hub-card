@@ -326,9 +326,16 @@ the colours people get when they have no `color` of their own, including a
 colour-blind safe set.
 
 The card follows the Home Assistant profile for language (English,
-Portuguese and German) and 12- or 24-hour time. Avatars come from the person's photo,
+Portuguese, German, French, Spanish, Dutch and Italian) and 12- or 24-hour
+time. Typing an event in one line and the automatic event icons understand
+English, Portuguese and German. Avatars come from the person's photo,
 a picture URL, or TaskMate's avatar. Fonts are Lora and Outfit (SIL OFL),
 embedded in the bundle.
+
+While the first fetch runs, Today, Calendar and Tasks show grey placeholder
+tiles in the screen's shape. When Home Assistant drops off the network the
+board stays up with a line saying "Offline · showing the board from 07:40";
+when only some calendars fail it says so the same way.
 
 ### Rail, my view and strip layout
 
@@ -377,6 +384,38 @@ ambient:
 `ambient: true` uses the defaults with no photos (a dark backdrop). A Media
 folder is listed once every half hour (its top level only), and each picture's
 signed address is fetched just before it shows.
+
+### Styling
+
+Every colour, font and corner is a `--fh-*` variable. `variables` sets them
+over whichever theme is showing (with or without the `--fh-` prefix):
+
+| Variable | What it paints |
+|---|---|
+| `--fh-page`, `--fh-surface`, `--fh-rail`, `--fh-pill` | Background, panels and boxes, the side rail, buttons and pills |
+| `--fh-text`, `--fh-text-2`, `--fh-text-3`, `--fh-line` | Text, quieter text, labels, dividers |
+| `--fh-fab`, `--fh-today`, `--fh-star`, `--fh-ok`, `--fh-now` | The add button, today's marker and warnings, stars, done, the now-line |
+| `--fh-serif`, `--fh-sans` | Heading and body fonts |
+| `--fh-radius`, `--fh-radius-s`, `--fh-round` | Corner radius of panels, tiles and pills |
+| `--fh-zoom` | Overall text size (1 is normal) |
+
+`style` adds your own CSS inside the card. These parts are there to aim at:
+`rail`, `header`, `chips`, `banner`, `screen`, `fab`, and on the screens
+`person-card` and `side-box` (Today), `column` and `tile` (Tasks), `event`
+and `all-day` (Calendar). From outside the card, `family-hub-card::part(tile)`
+works too.
+
+```yaml
+variables:
+  fab: "#2f7d5b"
+  radius: 6px
+style: |
+  family-hub-tasks-screen::part(tile) { min-height: 120px; }
+  .rail { border-right: 1px solid var(--fh-line); }
+```
+
+The visual editor has a **Tablet** / **Phone** preview at the top: a live
+copy of the card at that width with the themes as swatches beside it.
 
 ## Install
 
@@ -442,6 +481,8 @@ people:
 | `taskmate_chores` | — | TaskMate's chores sensor: completed-today rows, approval state, chore icons, stars and which chores need a note, photo or count |
 | `taskmate_activity` | `sensor.taskmate_activity` | TaskMate's activity sensor, for the week dots. Found automatically when `taskmate_chores` is set |
 | `sound` | `false` | A short sound on each tick and when a column is all done. Also a per-device setting |
+| `variables` | — | Theme tokens over any theme, e.g. `{ fab: "#2f7d5b" }`. See Styling |
+| `style` | — | Your own CSS inside the card; see Styling for the part names |
 | `screens` | all that apply | Which screens the rail shows, in order: `today`, `calendar`, `tasks`, `meals`, `lists`, `house`, `rewards`. Settings is always last |
 | `layout` | `full` | `strip` for one compact row per person, no rail |
 | `my_view` | `true` | Put the signed-in person first when a person's `user:` matches the Home Assistant login |

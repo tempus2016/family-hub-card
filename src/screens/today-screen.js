@@ -96,7 +96,7 @@ export class FamilyHubTodayScreen extends LitElement {
     return html`<div class="wrap">
       ${d.people.map((row) => this._person(row, now))}
       <div class="side">
-        <div class="box">
+        <div class="box" part="side-box">
           <div class="lab"><ha-icon icon="mdi:silverware-fork-knife"></ha-icon>${t(this.lang, 'meals_today')}</div>
           ${d.meals.length ? d.meals.map((m) => html`<div class="it">${m.summary}${m.allDay ? nothing : html`<small>${formatTime(m.start, this.locale, tz)}</small>`}</div>`)
             : html`<div class="it"><small>${t(this.lang, 'nothing_planned')}</small></div>`}
@@ -135,7 +135,7 @@ export class FamilyHubTodayScreen extends LitElement {
   _person({ person: p, current, next, allDay, left, total }, now) {
     const first = current || next[0];
     const then = current ? next[0] : next[1];
-    return html`<button class="pcol ${p.id === this.me ? 'me' : ''}" style=${personStyle(p.color, this.scheme)} data-person=${p.id} @click=${() => this._open(p.id)}>
+    return html`<button part="person-card" class="pcol ${p.id === this.me ? 'me' : ''}" style=${personStyle(p.color, this.scheme)} data-person=${p.id} @click=${() => this._open(p.id)}>
       <div class="who">
         <span class="av">${p.picture ? html`<img src=${p.picture} alt="" />` : p.icon ? html`<ha-icon icon=${p.icon}></ha-icon>` : p.initials}</span>
         <span class="nm">${p.id === this.me ? t(this.lang, 'hi_name', { name: p.name }) : p.name}</span>
