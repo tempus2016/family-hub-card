@@ -248,8 +248,8 @@ describe('screens and calendar views', () => {
   });
 
   it('only offers the rewards screen when a rewards sensor is set', () => {
-    expect(normaliseConfig(base).screens).toEqual(['calendar', 'tasks', 'settings']);
-    expect(normaliseConfig({ ...base, taskmate_rewards: 'sensor.taskmate_rewards' }).screens).toEqual(['calendar', 'tasks', 'rewards', 'settings']);
+    expect(normaliseConfig(base).screens).toEqual(['today', 'calendar', 'tasks', 'settings']);
+    expect(normaliseConfig({ ...base, taskmate_rewards: 'sensor.taskmate_rewards' }).screens).toEqual(['today', 'calendar', 'tasks', 'rewards', 'settings']);
   });
 
   it('falls back to calendar when home names a screen that is not offered', () => {
