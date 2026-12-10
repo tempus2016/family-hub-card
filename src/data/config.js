@@ -4,6 +4,7 @@ import { normaliseCountdowns } from './countdowns.js';
 import { normaliseLeaveBy } from './leave-by.js';
 import { normaliseMealSlots, normaliseFavourites } from './meals.js';
 import { normaliseLists, normaliseNotes, normaliseJobs } from './lists.js';
+import { normaliseVote } from './vote.js';
 import { normaliseChips, normaliseBanner } from './status.js';
 import { normaliseButtons } from './buttons.js';
 import { normaliseTimers } from './kitchen-timers.js';
@@ -234,7 +235,8 @@ export function normaliseConfig(raw) {
   const lists = normaliseLists(cfg.lists);
   const notes = normaliseNotes(cfg.notes);
   const familyJobs = normaliseJobs(cfg.family_jobs);
-  if (lists.length || notes || familyJobs) screens.push('lists');
+  const vote = normaliseVote(cfg.vote);
+  if (lists.length || notes || familyJobs || vote) screens.push('lists');
   const buttons = normaliseButtons(cfg.buttons);
   if (buttons.length) screens.push('house');
   const mealSlots = normaliseMealSlots(cfg.meal_slots);
@@ -270,6 +272,7 @@ export function normaliseConfig(raw) {
     lists,
     notes,
     familyJobs,
+    vote,
     buttons,
     timers: normaliseTimers(cfg.timers),
     rotations: normaliseRotations(cfg.rotations, people.map((p) => p.name)),

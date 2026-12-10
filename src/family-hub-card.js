@@ -906,6 +906,7 @@ class FamilyHubCard extends LitElement {
       case 'lists':
         return html`<family-hub-lists-screen
           .hass=${this._hass} .lists=${this._config.lists} .notes=${this._config.notes} .jobs=${this._config.familyJobs}
+          .vote=${this._config.vote} .guard=${() => this._requirePin()}
           .people=${this._config.people.filter((p) => !p.hidden && !p.shared)}
           .now=${now} .tz=${tz} .lang=${lang} .locale=${locale} .scheme=${scheme}
           @interaction=${() => this._afterInteraction()}

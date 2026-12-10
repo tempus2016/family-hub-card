@@ -8,6 +8,7 @@ import { localIso } from '../data/forecast.js';
 import { isSameLocalDay } from '../data/time.js';
 import { formatTime, formatDate } from '../format.js';
 import { t } from '../i18n.js';
+import { parseVote, castVote, newVote } from '../data/vote.js';
 
 /**
  * Notes board, family jobs and shared lists, one tab each. Items are read
@@ -20,6 +21,8 @@ export class FamilyHubListsScreen extends LitElement {
     lists: { attribute: false },
     notes: { attribute: false },
     jobs: { attribute: false },
+    vote: { attribute: false },
+    guard: { attribute: false },
     people: { attribute: false },
     now: { attribute: false },
     tz: { attribute: false },
@@ -32,6 +35,8 @@ export class FamilyHubListsScreen extends LitElement {
     _text: { state: true },
     _noteWho: { state: true },
     _noteToday: { state: true },
+    _voter: { state: true },
+    _draft: { state: true },
     _picked: { state: true },
   };
 
@@ -75,6 +80,19 @@ export class FamilyHubListsScreen extends LitElement {
       .chip { border: none; font: inherit; font-size: 14px; border-radius: var(--fh-round, 999px); padding: 8px 14px; min-height: 40px; cursor: pointer; background: var(--fh-surface); color: var(--fh-text); }
       .chip.on { background: var(--pc, var(--fh-text)); color: #fff; }
       .empty { color: var(--fh-text-2); padding: 18px 0; }
+      .vote { max-width: 760px; display: grid; gap: 10px; }
+      .vq { font-family: var(--fh-serif); font-weight: 400; font-size: 28px; margin: 4px 0 0; }
+      .vwho { padding: 0 0 4px; }
+      .vwho button.on { outline: 3px solid var(--pc); outline-offset: 1px; }
+      .opt { position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 16px; border-radius: var(--fh-radius-s); background: var(--fh-surface); outline: var(--fh-edge, none); outline-offset: -1px; text-align: left; font: inherit; color: var(--fh-text); cursor: pointer; border: none; }
+      .opt[disabled] { cursor: default; }
+      .opt .bar { position: absolute; left: 0; top: 0; bottom: 0; background: var(--fh-line); opacity: .6; transition: width .4s; }
+      .opt.lead .bar { background: var(--fh-ok); opacity: .22; }
+      .opt .ot { position: relative; flex: 1; font-size: 19px; font-weight: 600; }
+      .opt .vs { position: relative; display: flex; gap: 4px; }
+      .opt .av { width: 34px; height: 34px; font-size: 14px; }
+      .form input { min-height: 52px; border-radius: 12px; border: 1.5px dashed var(--fh-line); background: none; color: var(--fh-text); font: inherit; font-size: 17px; padding: 0 14px; box-sizing: border-box; width: 100%; }
+      .form .vqi { font-size: 20px; border-style: solid; }
     `,
   ];
 
@@ -97,6 +115,7 @@ export class FamilyHubListsScreen extends LitElement {
   _tabs() {
     const out = [];
     if (this.notes) out.push({ key: 'notes', entity: this.notes.entity, name: this.notes.name || t(this.lang, 'notes_board'), icon: 'mdi:note-text-outline' });
+    if (this.vote) out.push({ key: 'vote', entity: this.vote.entity, name: this.vote.name || t(this.lang, 'family_vote'), icon: 'mdi:vote-outline' });
     if (this.jobs) out.push({ key: 'jobs', entity: this.jobs.entity, name: this.jobs.name || t(this.lang, 'family_jobs'), icon: 'mdi:account-check-outline' });
     for (const l of this.lists || []) {
       out.push({ key: l.entity, entity: l.entity, name: l.name || this.hass?.states?.[l.entity]?.attributes?.friendly_name || l.entity, icon: l.icon });
@@ -118,8 +137,11 @@ export class FamilyHubListsScreen extends LitElement {
   }
 
   async _load(entity) {
+    // A read that began before a local edit would put the old list back.
+    const edits = this._edits?.[entity] || 0;
     try {
       const res = await this.hass.callWS({ type: 'todo/item/list', entity_id: entity });
+      if ((this._edits?.[entity] || 0) !== edits) return;
       this._items = { ...this._items, [entity]: res?.items || [] };
       if (this.jobs?.resetDaily && entity === this.jobs.entity) this._reopenStale(res?.items || []);
     } catch (err) {
@@ -159,10 +181,10 @@ export class FamilyHubListsScreen extends LitElement {
         ${tabs.map((x) => {
           const n = Number(this.hass?.states?.[x.entity]?.state);
           return html`<button class="tab ${x === cur ? 'on' : ''}" @click=${() => { this._tab = x.key; this._who = null; this._picked = null; this._text = ''; }}>
-            <ha-icon icon=${x.icon}></ha-icon>${x.name}${Number.isFinite(n) && n ? html`<span class="n">· ${n}</span>` : nothing}</button>`;
+            <ha-icon icon=${x.icon}></ha-icon>${x.name}${x.key !== 'vote' && Number.isFinite(n) && n ? html`<span class="n">· ${n}</span>` : nothing}</button>`;
         })}
       </div>
-      ${cur.key === 'notes' ? this._notes(cur.entity) : cur.key === 'jobs' ? this._list(cur.entity, true) : this._list(cur.entity, false)}
+      ${cur.key === 'vote' ? this._vote(cur.entity) : cur.key === 'notes' ? this._notes(cur.entity) : cur.key === 'jobs' ? this._list(cur.entity, true) : this._list(cur.entity, false)}
     `;
   }
 
@@ -233,6 +255,95 @@ export class FamilyHubListsScreen extends LitElement {
     const data = { item: item.uid, status: 'completed' };
     if (name && supportsTodo(this.hass, entity, TODO.DESCRIPTION)) data.description = doneByDescription(name, this.now || new Date());
     this._call('update_item', entity, data);
+  }
+
+  // ── vote ────────────────────────────────────────────────────────────────
+
+  _vote(entity) {
+    const vote = parseVote(this._items[entity] || []);
+    if (this._draft || !vote) return this._voteForm(entity, vote);
+    const people = this.people || [];
+    return html`
+      <div class="vote">
+        <h3 class="vq">${vote.question || t(this.lang, 'family_vote')}</h3>
+        <div class="who vwho">${t(this.lang, 'who_is_voting')}
+          ${people.map((p) => html`<button class=${this._voter === p.name ? 'on' : ''} data-voter=${p.name} style=${personStyle(p.color, this.scheme)}
+            @click=${() => { this._voter = this._voter === p.name ? null : p.name; }}>${p.name}</button>`)}
+        </div>
+        ${vote.options.map((o) => html`<button class="opt ${o.leading ? 'lead' : ''}" data-uid=${o.uid} ?disabled=${!this._voter}
+            @click=${() => this._cast(entity, vote, o.uid)}>
+          <span class="bar" style="width:${vote.total ? Math.round((o.voters.length / vote.total) * 100) : 0}%"></span>
+          <span class="ot">${o.text}</span>
+          <span class="vs">${o.voters.map((name) => {
+            const p = this._person(name);
+            return html`<span class="av" title=${name} style=${p ? personStyle(p.color, this.scheme) : '--pc:var(--fh-text-2)'}>${p?.picture ? html`<img src=${p.picture} alt="" />` : (p?.initials || name[0])}</span>`;
+          })}</span>
+        </button>`)}
+        <div class="foot">
+          <button class="btn" @click=${() => this._guarded(() => { this._draft = { q: '', opts: ['', '', ''] }; })}>${t(this.lang, 'new_vote')}</button>
+          ${supportsTodo(this.hass, entity, TODO.DELETE) ? html`<button class="btn del" @click=${() => this._guarded(() => this._endVote(entity))}>${t(this.lang, 'end_vote')}</button>` : nothing}
+        </div>
+      </div>`;
+  }
+
+  async _guarded(fn) {
+    if (!this.guard || (await this.guard())) fn();
+  }
+
+  async _cast(entity, vote, uid) {
+    if (!this._voter) return;
+    const updates = castVote(vote, uid, this._voter);
+    // The next person steps up to vote.
+    this._voter = null;
+    // Show it now and count the next vote from it: a description-only edit
+    // leaves the entity's state alone, so nothing else would re-read the list.
+    const byUid = new Map(updates.map((u) => [u.uid, u.description]));
+    this._edits = { ...this._edits, [entity]: (this._edits?.[entity] || 0) + 1 };
+    const mine = this._edits[entity];
+    this._items = { ...this._items, [entity]: (this._items[entity] || []).map((i) => (byUid.has(i.uid) ? { ...i, description: byUid.get(i.uid) } : i)) };
+    // Writes go out one at a time in the order people voted, so a slow
+    // earlier write can never land after a later one.
+    this._writes = (this._writes || Promise.resolve()).then(async () => {
+      for (const u of updates) await this._call('update_item', entity, { item: u.uid, description: u.description });
+    });
+    await this._writes;
+    // Only the last vote in a quick run re-reads, once its writes are in.
+    if (this._edits[entity] === mine) {
+      this._edits = { ...this._edits, [entity]: mine + 1 };
+      await this._load(entity);
+    }
+  }
+
+  async _endVote(entity) {
+    const uids = (this._items[entity] || []).map((i) => i.uid);
+    if (uids.length) await this._call('remove_item', entity, { item: uids });
+    this._items = { ...this._items, [entity]: [] };
+  }
+
+  _voteForm(entity, vote) {
+    const d = this._draft || { q: '', opts: ['', '', ''] };
+    const canCreate = supportsTodo(this.hass, entity, TODO.CREATE);
+    const set = (patch) => { this._draft = { ...d, ...patch }; };
+    const ready = newVote(d.q, d.opts);
+    if (!canCreate) return html`<div class="empty">${t(this.lang, 'no_vote')}</div>`;
+    return html`<div class="vote form">
+      ${!this._draft ? html`<div class="empty">${t(this.lang, 'no_vote')}</div>` : nothing}
+      <input type="text" class="vqi" placeholder=${t(this.lang, 'vote_question')} .value=${d.q} @input=${(e) => set({ q: e.target.value })} />
+      ${d.opts.map((o, i) => html`<input type="text" class="voi" placeholder=${t(this.lang, 'vote_option', { n: i + 1 })} .value=${o}
+          @input=${(e) => { const opts = [...d.opts]; opts[i] = e.target.value; if (i === opts.length - 1 && opts.length < 6 && e.target.value) opts.push(''); set({ opts }); }} />`)}
+      <div class="foot">
+        ${this._draft && vote ? html`<button class="btn" @click=${() => { this._draft = null; }}>${t(this.lang, 'cancel')}</button>` : nothing}
+        <button class="btn go" ?disabled=${!ready} @click=${() => this._guarded(() => this._startVote(entity, ready))}>${t(this.lang, 'start_vote')}</button>
+      </div>
+    </div>`;
+  }
+
+  async _startVote(entity, ready) {
+    if (!ready) return;
+    this._draft = null;
+    await this._endVote(entity);
+    for (const item of [ready.question, ...ready.options]) await this._call('add_item', entity, { item });
+    await this._load(entity);
   }
 
   // ── notes ───────────────────────────────────────────────────────────────
