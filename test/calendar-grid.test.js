@@ -156,3 +156,21 @@ describe('eventsOn multi-day', () => {
     expect(cellsWith(map, 'early')).toEqual([28, 29]);
   });
 });
+
+describe('monthGrid speed', () => {
+  it('builds a grid six weeks from today quickly, so the month view never stalls a tablet', () => {
+    const t0 = performance.now();
+    for (let shift = -3; shift <= 3; shift += 1) monthGrid(new Date('2026-10-18T10:00:00Z'), TZ, 'monday', shift);
+    // Seven grids; the old per-cell walk took over a second for one.
+    expect(performance.now() - t0).toBeLessThan(1000);
+  });
+
+  it('gives the same cells as walking from today, across the October clock change', () => {
+    const now = new Date('2026-10-18T10:00:00Z');
+    const g = monthGrid(now, TZ, 'monday', 0);
+    for (const c of [g.cells[0], g.cells[20], g.cells[41]]) {
+      const w = buildDays(now, TZ, 1, c.offset)[0];
+      expect([c.start.getTime(), c.end.getTime()]).toEqual([w.start.getTime(), w.end.getTime()]);
+    }
+  });
+});

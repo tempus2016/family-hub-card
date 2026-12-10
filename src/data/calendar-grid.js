@@ -129,8 +129,12 @@ export function monthGrid(now, tz, weekStart = 'monday', shift = 0) {
   const tMonth = target.getUTCMonth();
   const offset = monthStartOffset(now, tz, weekStart, shift);
   const cells = [];
+  // Walk forward a day per cell from the first one. Asking localDayWindow for
+  // each cell's offset re-walked from today every time: 42 walks of up to six
+  // weeks, a second or more per render on a tablet.
+  let { start, end } = localDayWindow(now, tz, 1, offset);
   for (let i = 0; i < 42; i += 1) {
-    const { start, end } = localDayWindow(now, tz, 1, offset + i);
+    if (i > 0) ({ start, end } = localDayWindow(end, tz, 1, 0));
     const date = new Date(start.getTime() + 12 * 3600 * 1000);
     const p = localParts(date, tz);
     cells.push({
