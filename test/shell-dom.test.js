@@ -47,9 +47,9 @@ const $ = (el, sel) => el.shadowRoot.querySelector(sel);
 const $$ = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)];
 
 describe('rail', () => {
-  it('offers calendar, tasks and settings by default', async () => {
+  it('offers today, calendar, tasks and settings by default', async () => {
     const el = await mount(base);
-    expect($$(el, '.rail button').map((b) => b.dataset.screen)).toEqual(['calendar', 'tasks', 'settings']);
+    expect($$(el, '.rail button').map((b) => b.dataset.screen)).toEqual(['today', 'calendar', 'tasks', 'settings']);
   });
 
   it('adds rewards when a rewards sensor is configured', async () => {

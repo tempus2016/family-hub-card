@@ -11,6 +11,7 @@ import { t, pickLanguage } from './i18n.js';
 import { recentDays } from './data/activity.js';
 import { playTick, playDone } from './data/sound.js';
 import { formatTime, formatDate } from './format.js';
+import './screens/today-screen.js';
 import './screens/calendar-screen.js';
 import './screens/tasks-screen.js';
 import './screens/rewards-screen.js';
@@ -38,6 +39,7 @@ export const WEATHER_ICONS = {
 };
 
 const RAIL_ICONS = {
+  today: 'mdi:home-outline',
   calendar: 'mdi:calendar-blank-outline',
   tasks: 'mdi:check',
   rewards: 'mdi:star-outline',
@@ -262,6 +264,8 @@ class FamilyHubCard extends LitElement {
   /** Days from today to the first day the hub should fetch, for the current view. */
   get _startOffset() {
     const now = new Date();
+    // Today looks at today and the week ahead, whatever the calendar's view.
+    if (this._screen === 'today') return 0;
     switch (this._calView) {
       case 'day': return this._offset;
       case 'month': return monthStartOffset(now, this._tz, this._config.weekStart, this._monthShift);
@@ -270,6 +274,7 @@ class FamilyHubCard extends LitElement {
   }
 
   get _windowDays() {
+    if (this._screen === 'today') return 7;
     return this._calView === 'day' ? 1 : this._calView === 'month' ? 42 : 7;
   }
 
@@ -537,6 +542,11 @@ class FamilyHubCard extends LitElement {
 
   _renderScreen(screen, model, now, lang, locale, tz, scheme) {
     switch (screen) {
+      case 'today':
+        return html`<family-hub-today-screen
+          .model=${model} .now=${now} .tz=${tz} .lang=${lang} .locale=${locale} .scheme=${scheme}
+          @open-screen=${(e) => this._setScreen(e.detail.screen)}
+        ></family-hub-today-screen>`;
       case 'tasks':
         return html`<family-hub-tasks-screen
           .model=${model} .now=${now} .tz=${tz} .lang=${lang} .scheme=${scheme}

@@ -30,6 +30,14 @@ backend for points, approvals, icons and rewards.
 
 ![Family Hub Card schedule view on a wall tablet](images/schedule-tablet.png)
 
+### Today
+
+The first screen on the rail is a glance before leaving the house: for each
+person, what they are doing now or next ("In 48 min · School"), what comes
+after, any all-day events and how many chores are left; beside them, today's
+meals and the next few things coming up this week. Tap a person to open their
+Tasks. Set `home: today` to make it the screen the card opens on.
+
 ### Calendar
 
 Four views behind one picker. **Schedule** is seven columns of stacked event
@@ -153,7 +161,7 @@ people:
 | `tint` | `normal` | How strongly each person's colour fills their tiles: `soft`, `normal`, `bold` |
 | `palette` | `default` | Colours for people without a `color`: `default`, `earth`, `bright`, `pastel`, `colourblind` |
 | `family_name` | — | Header title. Shows today's date when empty |
-| `home` | `calendar` | Screen the card opens on and returns to: `calendar`, `tasks`, `rewards` |
+| `home` | `calendar` | Screen the card opens on and returns to: `today`, `calendar`, `tasks`, `rewards` |
 | `calendar_view` | `schedule` | `schedule`, `week`, `month` or `day`. (Legacy `view:` still works: agenda→day, columns→schedule) |
 | `return_to_today` | `120` | Seconds idle before the card snaps back to the home screen and today. `0` disables |
 | `refresh_interval` | `300` | Seconds; minimum 60. One HTTP call per calendar per refresh |

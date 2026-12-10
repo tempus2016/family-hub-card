@@ -25,7 +25,7 @@ const VIEWS = ['agenda', 'columns', 'week'];
 const CALENDAR_VIEWS = ['schedule', 'week', 'month', 'day'];
 // What the old single `view` meant, now that the calendar has its own picker.
 const LEGACY_VIEW = { agenda: 'day', week: 'week', columns: 'schedule' };
-const HOMES = ['calendar', 'tasks', 'rewards'];
+const HOMES = ['today', 'calendar', 'tasks', 'rewards'];
 const THEMES = ['auto', 'ha', ...THEME_IDS];
 const TIME_RE = /^([01]?\d|2[0-3]):[0-5]\d$/;
 const WEEK_STARTS = ['monday', 'sunday', 'today'];
@@ -193,7 +193,7 @@ export function normaliseConfig(raw) {
   ])];
 
   // The rail only ever shows screens that can work: Rewards needs the sensor.
-  const screens = ['calendar', 'tasks'];
+  const screens = ['today', 'calendar', 'tasks'];
   if (cfg.taskmate_rewards) screens.push('rewards');
   screens.push('settings');
 
