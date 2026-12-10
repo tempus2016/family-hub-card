@@ -114,6 +114,8 @@ export class FamilyHubSettingsScreen extends LitElement {
       <div class="set">
         <h3>${t(lang, 'hide_completed')}</h3>
         ${this._seg('hideCompleted', [[false, t(lang, 'show')], [true, t(lang, 'hide')]], Boolean(s.hideCompleted))}
+        <div class="sub">${t(lang, 'sound')}</div>
+        ${this._seg('sound', [[false, t(lang, 'off')], [true, t(lang, 'on')]], Boolean(s.sound))}
         <div class="hint">${t(lang, 'device_note')}</div>
         <button class="reset" @click=${() => { for (const k of OVERRIDABLE) this._set(k, null); }}>${t(lang, 'reset_defaults')}</button>
       </div>

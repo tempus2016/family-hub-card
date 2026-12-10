@@ -28,6 +28,7 @@ export class FamilyHubTasksScreen extends LitElement {
     hideCompleted: { attribute: false },
     confirmWindow: { attribute: false },
     readOnly: { attribute: false },
+    week: { attribute: false },
   };
 
   static styles = [
@@ -62,6 +63,21 @@ export class FamilyHubTasksScreen extends LitElement {
       .tile .badge { grid-column: 1 / -1; }
       .toolbar { display: flex; align-items: center; gap: 12px; padding: 2px 0 14px; }
       .cols[data-cols='1'] .pcol { margin-bottom: 4px; }
+      .streak ha-icon { --mdc-icon-size: 14px; color: var(--fh-today); }
+      .week { grid-column: 2; display: flex; gap: 5px; margin-top: 4px; align-items: center; }
+      .week .d { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 9.5px; color: var(--fh-text-3); }
+      .week .d i { width: 13px; height: 13px; border-radius: 50%; background: var(--tint); display: block; }
+      .week .d.on i { background: var(--pc); }
+      .week .d.today i { box-shadow: 0 0 0 2px var(--fh-page), 0 0 0 3.5px var(--pc); }
+      .alldone { position: relative; overflow: hidden; text-align: center; background: var(--tint); border-radius: var(--fh-radius-s); padding: 18px 12px 16px; margin: 10px 0 12px; display: grid; justify-items: center; gap: 6px; }
+      .alldone .big { font-family: var(--fh-serif); font-size: 24px; line-height: 1.15; }
+      .alldone .stats { font-size: 13.5px; color: var(--fh-text-2); }
+      .alldone .medal { width: 52px; height: 52px; border-radius: 50%; background: var(--pc); color: #fff; display: grid; place-items: center; }
+      .alldone .medal ha-icon { --mdc-icon-size: 30px; }
+      .confetti i { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; opacity: 0; animation: fh-fall 2.6s ease-in forwards; }
+      @keyframes fh-fall { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 0; transform: translateY(190px) rotate(540deg); } }
+      .alldone.pop .medal { animation: fh-pop .6s cubic-bezier(.3,1.6,.5,1) both; }
+      @keyframes fh-pop { from { transform: scale(.3); } to { transform: scale(1); } }
     `,
   ];
 
@@ -73,6 +89,26 @@ export class FamilyHubTasksScreen extends LitElement {
     this.hideCompleted = false;
     this._cols = 4;
     this.ticks = new TickController(this);
+    // Who was all-done at the last model, so finishing is celebrated once,
+    // when it happens, and not every time the card is opened afterwards.
+    this._wasDone = new Map();
+    this._party = new Set();
+  }
+
+  willUpdate(changed) {
+    if (!changed.has('model') || !this.model) return;
+    for (const p of this.model.people) {
+      if (p.shared || p.hidden) continue;
+      const { done, total } = progressOf(p);
+      const all = this.isToday !== false && total > 0 && done === total;
+      const was = this._wasDone.get(p.id);
+      if (all && was === false) {
+        this._party.add(p.id);
+        this.dispatchEvent(new CustomEvent('all-done', { detail: { personId: p.id }, bubbles: true, composed: true }));
+        setTimeout(() => { this._party.delete(p.id); this.requestUpdate(); }, 3200);
+      }
+      this._wasDone.set(p.id, all);
+    }
   }
 
   connectedCallback() {
@@ -117,8 +153,11 @@ export class FamilyHubTasksScreen extends LitElement {
         <div class="pills">
           <span class="mini"><span class="ring" style="--pct:${pct}%"></span>✓ ${done}/${total}</span>
           ${p.points?.balance != null ? html`<span class="mini"><ha-icon icon="mdi:star" style="--mdc-icon-size:14px;color:var(--fh-star)"></ha-icon>${p.points.balance}</span>` : nothing}
+          ${p.points?.streak > 0 ? html`<span class="mini streak" title=${t(this.lang, 'streak_days', { n: p.points.streak })}><ha-icon icon="mdi:fire"></ha-icon>${p.points.streak}</span>` : nothing}
         </div>
+        ${this._week(p)}
       </div>
+      ${total > 0 && done === total && this.isToday !== false ? this._allDone(p, done) : nothing}
       <div class="periods">
         ${PERIODS.map(([k, icon]) => html`<div class="per ${k === nowPart ? 'now' : ''} ${groups[k].length ? '' : 'faded'}">
           <span class="c" style="--pct:${perPct(k)}%"><ha-icon icon=${icon}></ha-icon></span>${t(this.lang, k)}
@@ -130,6 +169,29 @@ export class FamilyHubTasksScreen extends LitElement {
         ${groups[k].filter((x) => !(this.hideCompleted && x.done)).map((task) => this._tile(p, task, compact))}
       `)}
       ${total === 0 ? html`<div class="empty">${t(this.lang, 'no_tasks')}</div>` : nothing}
+    </div>`;
+  }
+
+  /** Seven dots: the days this week this person completed anything. */
+  _week(p) {
+    const counts = this.week?.byChild?.[p.taskmateChildId];
+    if (!counts) return nothing;
+    const letter = (iso) => new Intl.DateTimeFormat(this.lang, { weekday: 'narrow', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
+    const last = this.week.days.length - 1;
+    return html`<div class="week" aria-label=${t(this.lang, 'week_dots')}>
+      ${this.week.days.map((iso, i) => html`<span class="d ${counts[i] > 0 ? 'on' : ''} ${i === last ? 'today' : ''}" title=${iso}><i></i>${letter(iso)}</span>`)}
+    </div>`;
+  }
+
+  _allDone(p, done) {
+    const party = this._party.has(p.id);
+    const stars = (p.tasks || []).filter((x) => x.done).reduce((n, x) => n + (Number(x.stars) || 0), 0);
+    const colours = ['var(--pc)', 'var(--fh-star)', 'var(--fh-fab)', 'var(--fh-today)'];
+    return html`<div class="alldone ${party ? 'pop' : ''}" data-alldone=${p.id}>
+      ${party ? html`<span class="confetti">${Array.from({ length: 14 }, (_, i) => html`<i style="left:${(i * 37) % 96}%;background:${colours[i % 4]};animation-delay:${(i % 5) * 0.12}s"></i>`)}</span>` : nothing}
+      <span class="medal"><ha-icon icon="mdi:trophy"></ha-icon></span>
+      <span class="big">${t(this.lang, 'all_done_name', { name: p.name })}</span>
+      <span class="stats">${t(this.lang, 'all_done_count', { n: done })}${stars ? html` · ${t(this.lang, 'stars_today', { n: stars })}` : nothing}</span>
     </div>`;
   }
 

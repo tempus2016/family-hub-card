@@ -229,6 +229,10 @@ export function normaliseConfig(raw) {
     // completed items, so it is unaffected.
     maxCompleted: cfg.max_completed === 0 ? 0 : Math.max(0, Number(cfg.max_completed ?? 3)),
     taskmateChores: cfg.taskmate_chores || null,
+    // TaskMate's activity sensor, for the week dots. When only the chores
+    // sensor is set the card looks for TaskMate's default activity entity.
+    taskmateActivity: cfg.taskmate_activity || null,
+    sound: cfg.sound === true,
     header: {
       clock: cfg.header?.clock !== false,
       weather: cfg.header?.weather || null,

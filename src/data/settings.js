@@ -8,7 +8,7 @@
 
 export const OVERRIDABLE = [
   'theme', 'nightTheme', 'font', 'corners', 'textSize', 'tint',
-  'home', 'calendarView', 'hideCompleted',
+  'home', 'calendarView', 'hideCompleted', 'sound',
 ];
 
 export function cardKey(config) {

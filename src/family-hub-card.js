@@ -8,6 +8,8 @@ import { msUntilNextMinute, localParts } from './data/time.js';
 import { weekStartOffset, monthStartOffset, monthGrid } from './data/calendar-grid.js';
 import { effectiveSettings, saveSettings } from './data/settings.js';
 import { t, pickLanguage } from './i18n.js';
+import { recentDays } from './data/activity.js';
+import { playTick, playDone } from './data/sound.js';
 import { formatTime, formatDate } from './format.js';
 import './screens/calendar-screen.js';
 import './screens/tasks-screen.js';
@@ -357,7 +359,19 @@ class FamilyHubCard extends LitElement {
     this.requestUpdate();
   }
 
+  /** TaskMate's last seven days per child, for the week dots on Tasks. */
+  _week() {
+    const id = this._config.taskmateActivity
+      || (this._config.taskmateChores && this._hass.states['sensor.taskmate_activity'] ? 'sensor.taskmate_activity' : null);
+    const heatmap = id ? this._hass.states[id]?.attributes?.completion_heatmap : null;
+    if (!heatmap) return null;
+    const { year, month, day } = localParts(new Date(), this._tz);
+    const today = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    return recentDays(heatmap, today, 7);
+  }
+
   _onChoreTap(e) {
+    if (this._settings.sound) playTick();
     const { personId, choreId } = e.detail;
     this._hub?.complete(personId, choreId);
   }
@@ -527,9 +541,10 @@ class FamilyHubCard extends LitElement {
         return html`<family-hub-tasks-screen
           .model=${model} .now=${now} .tz=${tz} .lang=${lang} .scheme=${scheme}
           .isToday=${true} .hideCompleted=${Boolean(this._settings.hideCompleted)}
-          .confirmWindow=${this._config.confirmWindow} .readOnly=${false}
+          .confirmWindow=${this._config.confirmWindow} .readOnly=${false} .week=${this._week()}
           @chore-tap=${(e) => this._onChoreTap(e)}
           @chore-needs=${(e) => this._onChoreNeeds(e)}
+          @all-done=${() => { if (this._settings.sound) playDone(); }}
         ></family-hub-tasks-screen>`;
       case 'rewards':
         return html`<family-hub-rewards-screen

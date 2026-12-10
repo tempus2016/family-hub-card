@@ -51,6 +51,11 @@ cover.
 One tinted column per person: avatar, name, a progress pill and a stars pill,
 four rings for Morning, Afternoon, Evening and Chores, then hero tiles with the
 chore's icon, name, stars and a round tick. Done tiles go a stronger tint.
+With TaskMate, each column also shows the child's streak and seven dots for
+the days this week they got something done. Ticking the last chore of the
+day brings up an "All done" card, with a short burst of confetti the moment it
+happens, and optional sounds (Settings → Sounds, or `sound: true`) for each
+tick and for finishing.
 
 TaskMate chores that need more than a tick open a sheet instead: a stepper for
 a count ("How many pages?"), a text box for an open-ended chore, the tablet's
@@ -160,6 +165,8 @@ people:
 | `max_completed` | `3` | How many completed items from a stock to-do list stay visible, struck through. `0` hides them |
 | `shared_calendars` | — | Calendars for the whole family. Shown once as a neutral "Family" row; `shared_name` and `shared_color` rename and recolour it |
 | `taskmate_chores` | — | TaskMate's chores sensor: completed-today rows, approval state, chore icons, stars and which chores need a note, photo or count |
+| `taskmate_activity` | `sensor.taskmate_activity` | TaskMate's activity sensor, for the week dots. Found automatically when `taskmate_chores` is set |
+| `sound` | `false` | A short sound on each tick and when a column is all done. Also a per-device setting |
 | `taskmate_rewards` | — | TaskMate's rewards sensor. Adds the Rewards screen |
 | `meals_calendar` | — | A calendar whose events show as a meal pill at the top of each day |
 | `people[].points` | — | A points sensor, shown as a balance beside the person, with their streak when TaskMate reports one |
