@@ -236,6 +236,23 @@ one value or a list; `above` and `below` compare numbers. Labels can use
 TaskMate's catalogue for each child, with their balance against every cost.
 Redeem asks for a second tap, then files a claim for a parent to approve.
 
+"Make it my goal" pins one reward per child on that device. The Rewards
+screen then leads with a ring showing how far they are, the stars to go and
+roughly how many days at the last week's pace; their Tasks column shows a
+thin goal bar under the name. Below the catalogue, **This week** lists each
+child's chores done and stars earned since the start of the week, and who
+has the longest streak; on Sunday evenings the same summary appears on the
+Today screen. `week_review: false` turns it off.
+
+`star_value` turns stars into money for older children, shown beside every
+balance (display only, nothing is tracked). The currency is Home Assistant's
+unless `currency` says otherwise.
+
+```yaml
+star_value: 0.01
+currency: GBP
+```
+
 ### Settings
 
 Theme, night theme, type, corners, text size and colour strength, plus home
@@ -336,6 +353,9 @@ people:
 | `header.chips` | — | Status chips shown while their condition holds: `{ entity, state, not_state, above, below, label, icon, color }` |
 | `header.banner` | — | One dismissible notice, same keys as a chip. Without `label` an `input_text` or sensor shows its state |
 | `timers` | — | `timer.*` helpers for kitchen timers: a list, or `{ entities, presets }` with presets as minutes or `{ name, minutes }` |
+| `star_value` | — | Money per star, shown beside balances. Display only |
+| `currency` | HA's | Three-letter currency code for `star_value` |
+| `week_review` | `true` | The "This week" summary on Rewards, and on Today on Sunday evenings |
 | `shopping_list` | — | A `todo.*` list that "Add ingredients to shopping" writes to |
 | `day_badges` | — | Entities shown as chips under a day's heading. A calendar shows each event on the days it covers; any other entity shows on the date its state names |
 | `countdowns` | — | Days to go: `name` + `date` (`2026-12-25`, or `12-25` for every year), an entity whose state is a date, or a calendar (its next two events). Up to four show |

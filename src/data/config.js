@@ -72,6 +72,19 @@ function checkCalendars(raw, owner) {
   return calendars;
 }
 
+function starValue(v) {
+  if (v == null) return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) throw new Error(`family-hub-card: \`star_value\` must be a positive number such as 0.01 (got "${v}")`);
+  return n;
+}
+
+function currencyCode(v) {
+  const c = String(v).toUpperCase();
+  if (!/^[A-Z]{3}$/.test(c)) throw new Error(`family-hub-card: \`currency\` must be a three-letter code such as GBP (got "${v}")`);
+  return c;
+}
+
 export function normaliseConfig(raw) {
   const cfg = raw || {};
 
@@ -248,6 +261,9 @@ export function normaliseConfig(raw) {
     familyJobs,
     buttons,
     timers: normaliseTimers(cfg.timers),
+    starValue: starValue(cfg.star_value),
+    currency: cfg.currency ? currencyCode(cfg.currency) : null,
+    weekReview: cfg.week_review !== false,
     theme,
     nightTheme,
     nightStart: cfg.night_start ?? null,

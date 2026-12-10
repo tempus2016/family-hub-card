@@ -9,6 +9,8 @@
 export const OVERRIDABLE = [
   'theme', 'nightTheme', 'font', 'corners', 'textSize', 'tint',
   'home', 'calendarView', 'hideCompleted', 'sound',
+  // Savings goals: { childId: rewardId }, pinned on this device.
+  'goals',
 ];
 
 export function cardKey(config) {
