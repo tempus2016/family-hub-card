@@ -6,6 +6,20 @@ import { localParts, isSameLocalDay } from '../data/time.js';
 import { TickController, renderTick, renderBadge } from '../views/tick-controller.js';
 import { t } from '../i18n.js';
 import { formatTime, formatDate } from '../format.js';
+import { localIso } from '../data/forecast.js';
+import { badgesOn } from '../data/badges.js';
+import { findClashes } from '../data/clashes.js';
+import { iconFor, isBirthday } from '../data/event-icons.js';
+
+/** Home Assistant weather conditions to icons, shared with the header. */
+const WX = {
+  'clear-night': 'mdi:weather-night', cloudy: 'mdi:weather-cloudy', exceptional: 'mdi:alert-circle-outline',
+  fog: 'mdi:weather-fog', hail: 'mdi:weather-hail', lightning: 'mdi:weather-lightning',
+  'lightning-rainy': 'mdi:weather-lightning-rainy', partlycloudy: 'mdi:weather-partly-cloudy',
+  pouring: 'mdi:weather-pouring', rainy: 'mdi:weather-rainy', snowy: 'mdi:weather-snowy',
+  'snowy-rainy': 'mdi:weather-snowy-rainy', sunny: 'mdi:weather-sunny', windy: 'mdi:weather-windy',
+  'windy-variant': 'mdi:weather-windy-variant',
+};
 
 const ROWH = 34;
 
@@ -33,6 +47,11 @@ export class FamilyHubCalendarScreen extends LitElement {
     inlineChores: { attribute: false },
     confirmWindow: { attribute: false },
     readOnly: { attribute: false },
+    forecast: { attribute: false },
+    hass: { attribute: false },
+    badges: { attribute: false },
+    eventIcons: { attribute: false },
+    countdowns: { attribute: false },
     _expanded: { state: true },
   };
 
@@ -97,6 +116,35 @@ export class FamilyHubCalendarScreen extends LitElement {
       .daylist .card .when { font-size: 13px; color: var(--fh-text-2); font-variant-numeric: tabular-nums; }
       .daylist .card .t { grid-column: auto; }
       .daylist .card .detail { grid-column: 2 / -1; }
+      .days[data-n='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .xtra { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; padding: 0 2px 8px; }
+      .wxd { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; color: var(--fh-text-2); }
+      .wxd ha-icon { --mdc-icon-size: 16px; }
+      .wxd .lo { color: var(--fh-text-3); }
+      .bdg { display: inline-flex; align-items: center; gap: 4px; background: var(--bc, var(--fh-surface)); color: var(--fh-text); border-radius: var(--fh-round, 999px); padding: 2px 9px; font-size: 12px; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .bdg ha-icon { --mdc-icon-size: 14px; }
+      .clashchip { display: inline-flex; align-items: center; gap: 4px; color: var(--fh-today); background: color-mix(in srgb, var(--fh-today) 14%, var(--fh-page)); border-radius: var(--fh-round, 999px); padding: 2px 9px; font-size: 12px; font-weight: 600; }
+      .clashchip ha-icon { --mdc-icon-size: 14px; }
+      .card.clash { outline: 2px solid var(--fh-today); outline-offset: -2px; }
+      .card .evi { --mdc-icon-size: 18px; color: var(--pc); flex-shrink: 0; }
+      .card.bday { background: linear-gradient(100deg, var(--tint-strong), var(--tint)); }
+      .cds { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+      .cd { background: var(--tint, var(--fh-surface)); border-radius: var(--fh-radius-s); padding: 8px 14px; display: flex; align-items: center; gap: 10px; min-width: 150px; outline: var(--fh-edge, none); outline-offset: -1px; }
+      .cd .n { font-family: var(--fh-serif); font-size: 26px; line-height: 1; }
+      .cd .l { font-size: 12.5px; font-weight: 600; line-height: 1.2; }
+      .cd .l small { display: block; font-weight: 400; color: var(--fh-text-2); }
+      .cd ha-icon { --mdc-icon-size: 22px; color: var(--pc, var(--fh-text-2)); }
+      .agenda { max-width: 820px; display: grid; gap: 4px; }
+      .agenda .ad { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--fh-line); }
+      .agenda .ad:first-child { border-top: 0; }
+      .agenda .adh { font-family: var(--fh-serif); font-size: 17px; }
+      .agenda .adh small { display: block; font-family: var(--fh-sans); font-size: 12px; color: var(--fh-text-2); }
+      .agenda .adh.today { color: var(--fh-today); }
+      .agenda .row { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 15px; }
+      .agenda .row .tm { width: 64px; flex-shrink: 0; color: var(--fh-text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+      .agenda .row .nm { font-weight: 500; min-width: 0; }
+      .agenda .row .loc { color: var(--fh-text-2); font-size: 13px; }
+      .agenda .row ha-icon { --mdc-icon-size: 18px; color: var(--pc); }
       .now { height: 2px; background: var(--fh-now); margin: 4px 0 12px; position: relative; }
       .now::before { content: ''; position: absolute; left: -4px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--fh-now); }
     `,
@@ -119,6 +167,20 @@ export class FamilyHubCalendarScreen extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    // A swipe left or right pages the calendar, as the arrows do. Mostly
+    // horizontal and at least 60px, so scrolling a long day never pages.
+    this._onDown = (e) => { if (e.pointerType !== 'mouse') this._swipe = { x: e.clientX, y: e.clientY }; };
+    this._onUp = (e) => {
+      const st = this._swipe;
+      this._swipe = null;
+      if (!st) return;
+      const dx = e.clientX - st.x;
+      const dy = e.clientY - st.y;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      this.dispatchEvent(new CustomEvent('page', { detail: { direction: dx < 0 ? 1 : -1 }, bubbles: true, composed: true }));
+    };
+    this.addEventListener('pointerdown', this._onDown);
+    this.addEventListener('pointerup', this._onUp);
     this._ro = new ResizeObserver(([entry]) => {
       const narrow = entry.contentRect.width < 640;
       if (narrow !== this._narrow) { this._narrow = narrow; this.requestUpdate(); }
@@ -129,6 +191,8 @@ export class FamilyHubCalendarScreen extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._ro?.disconnect();
+    this.removeEventListener('pointerdown', this._onDown);
+    this.removeEventListener('pointerup', this._onUp);
   }
 
   _fmt(d) { return formatTime(d, this.locale, this.tz); }
@@ -184,11 +248,44 @@ export class FamilyHubCalendarScreen extends LitElement {
       case 'week': return this._week();
       case 'month': return this._month();
       case 'day': return this._day();
-      default: return this._schedule();
+      case 'agenda': return html`${this._countdowns()}${this._agenda()}`;
+      case 'three': return html`${this._countdowns()}${this._schedule(3)}`;
+      default: return html`${this._countdowns()}${this._schedule(7)}`;
     }
   }
 
   // ── pieces ──────────────────────────────────────────────────────────────
+
+  /** Forecast and badges under a day's heading, plus a clash marker. */
+  _extras(day, clashes = null) {
+    const f = this.forecast?.get(localIso(day.date, this.tz));
+    const badges = badgesOn(day, { badges: this.badges || [], badgeEvents: this.model?.badges || [], hass: this.hass, tz: this.tz });
+    const n = clashes ? clashes.pairs.length : 0;
+    if (!f && !badges.length && !n) return nothing;
+    return html`<div class="xtra">
+      ${f ? html`<span class="wxd" title=${f.condition || ''}>${WX[f.condition] ? html`<ha-icon icon=${WX[f.condition]}></ha-icon>` : nothing}${f.high != null ? html`${f.high}°` : nothing}${f.low != null ? html`<span class="lo">/ ${f.low}°</span>` : nothing}</span>` : nothing}
+      ${n ? html`<span class="clashchip" title=${clashes.pairs.map(([a, b]) => `${a.summary} / ${b.summary}`).join(', ')}><ha-icon icon="mdi:alert-outline"></ha-icon>${n === 1 ? t(this.lang, 'one_clash') : t(this.lang, 'n_clashes', { n })}</span>` : nothing}
+      ${badges.map((b) => html`<span class="bdg" style=${b.color ? `--bc:color-mix(in srgb, ${b.color} 25%, var(--fh-page))` : ''}>${b.icon ? html`<ha-icon icon=${b.icon}></ha-icon>` : nothing}${b.label}</span>`)}
+    </div>`;
+  }
+
+  _icon(event) {
+    if (this.eventIcons === false) return nothing;
+    const icon = iconFor(event.summary, typeof this.eventIcons === 'object' ? this.eventIcons : null);
+    return icon ? html`<ha-icon class="evi" icon=${icon}></ha-icon>` : nothing;
+  }
+
+  _countdowns() {
+    const list = this.countdowns || [];
+    if (!list.length || this.offsetDays) return nothing;
+    return html`<div class="cds">
+      ${list.map((c) => html`<div class="cd" style=${c.color ? personStyle(c.color, this.scheme) : ''}>
+        ${c.icon ? html`<ha-icon icon=${c.icon}></ha-icon>` : nothing}
+        <span class="n">${c.days}</span>
+        <span class="l">${c.name}<small>${c.days === 0 ? t(this.lang, 'today') : c.days === 1 ? t(this.lang, 'one_day_to_go') : t(this.lang, 'days_to_go')}</small></span>
+      </div>`)}
+    </div>`;
+  }
 
   _avatars(people) {
     const shown = people.slice(0, 3);
@@ -215,14 +312,15 @@ export class FamilyHubCalendarScreen extends LitElement {
     </div>`;
   }
 
-  _card(row, { showWhen = false, day = null } = {}) {
+  _card(row, { showWhen = false, day = null, clash = false } = {}) {
     const { event, person, people, chore } = row;
     const open = this._expanded.has(event.id);
     const past = this._isTodayVisible() && !event.allDay && isSameLocalDay(event.start, this.now, this.tz) && event.end < this.now;
-    return html`<div class="card ${past ? 'past' : ''} ${chore?.done ? 'done' : ''}" style=${this._style(person)}
+    const bday = this.eventIcons !== false && isBirthday(event.summary);
+    return html`<div class="card ${past ? 'past' : ''} ${chore?.done ? 'done' : ''} ${clash ? 'clash' : ''} ${bday ? 'bday' : ''}" style=${this._style(person)}
         @click=${(e) => { if (!e.target.closest('button')) this._toggle(event.id); }}>
       ${showWhen ? html`<div class="when">${this._range(event, day).split(' – ')[0]}</div>` : nothing}
-      <div class="t">${chore ? renderTick(this.ticks, person, chore, { inline: true }) : nothing}<span class="name">${event.summary}</span>${chore ? renderBadge(this.lang, chore, { inline: true }) : nothing}</div>
+      <div class="t">${chore ? renderTick(this.ticks, person, chore, { inline: true }) : this._icon(event)}<span class="name">${event.summary}</span>${chore ? renderBadge(this.lang, chore, { inline: true }) : nothing}</div>
       ${showWhen ? nothing : html`<div class="w">${this._range(event, day)}${event.location ? ` · ${event.location}` : ''}</div>`}
       ${this._avatars(people)}
       ${open ? this._detail(event) : nothing}
@@ -238,20 +336,22 @@ export class FamilyHubCalendarScreen extends LitElement {
 
   // ── schedule ────────────────────────────────────────────────────────────
 
-  _schedule() {
-    const days = buildDays(this.now, this.tz, 7, this.startOffset);
+  _schedule(count = 7) {
+    const days = buildDays(this.now, this.tz, count, this.startOffset);
     const timeline = this._timeline();
-    return html`<div class="days" data-narrow=${String(this._narrow)}>
+    return html`<div class="days" data-n=${count} data-narrow=${String(this._narrow)}>
       ${days.map((day) => {
         const rows = this._rowsOn(timeline, day);
+        const clashes = findClashes(rows);
         const n = rows.filter((r) => !r.kind).length;
         const count = n === 1 ? t(this.lang, 'event_count')
           : (day.isToday ? t(this.lang, 'events_today', { n }) : t(this.lang, 'events_count', { n }));
         return html`<div class="day ${day.isToday ? 'today' : ''}">
           ${this._dayHead(day)}
           <div class="count">${count}</div>
+          ${this._extras(day, clashes)}
           ${this._mealsOn(day).map((m) => html`<div class="meal" style="--tint:var(--fh-surface)">${m.summary}</div>`)}
-          ${rows.map((r) => (r.kind === 'chores' ? this._chorePill(r) : this._card(r, { day })))}
+          ${rows.map((r) => (r.kind === 'chores' ? this._chorePill(r) : this._card(r, { day, clash: clashes.ids.has(r.event.id) })))}
         </div>`;
       })}
     </div>`;
@@ -275,6 +375,7 @@ export class FamilyHubCalendarScreen extends LitElement {
     return html`<div class="tgrid" style="--rows:${rows}">
       <div></div>
       ${days.map((d) => html`<div class="${d.isToday ? 'today' : ''}">${this._dayHead(d)}
+        ${this._extras(d, findClashes(this._rowsOn(timeline, d)))}
         <div class="allday">
           ${this._mealsOn(d).map((m) => html`<div class="meal" style="--tint:var(--fh-surface)">${m.summary}</div>`)}
           ${this._rowsOn(timeline, d).filter((r) => r.allDay).map((r) => (r.kind === 'chores' ? this._chorePill(r) : html`<div class="pillev" style=${this._style(r.person)}>${r.event.summary}</div>`))}
@@ -340,17 +441,53 @@ export class FamilyHubCalendarScreen extends LitElement {
   _day() {
     const [day] = buildDays(this.now, this.tz, 1, this.startOffset);
     const rows = this._rowsOn(this._timeline(), day);
+    const clashes = findClashes(rows);
     const nowIdx = this._isTodayVisible() && day.isToday ? nowLineIndex(rows, this.now) : -1;
+    const head = this._extras(day, clashes);
     const out = [];
     this._mealsOn(day).forEach((m) => out.push(html`<div class="meal" style="--tint:var(--fh-surface)">${m.summary}</div>`));
     rows.forEach((r, i) => {
       if (i === nowIdx) out.push(html`<div class="now"></div>`);
-      out.push(r.kind === 'chores' ? this._chorePill(r) : this._card(r, { showWhen: true, day }));
+      out.push(r.kind === 'chores' ? this._chorePill(r) : this._card(r, { showWhen: true, day, clash: clashes.ids.has(r.event.id) }));
     });
     if (nowIdx === rows.length && rows.length) out.push(html`<div class="now"></div>`);
     return html`<div class="daylist">
+      ${head}
       ${out.length ? out : html`<div class="empty">${t(this.lang, 'nothing_on')}</div>`}
     </div>`;
+  }
+
+  // ── agenda ──────────────────────────────────────────────────────────────
+
+  /** Two weeks as a plain list, skipping days with nothing on. */
+  _agenda() {
+    const days = buildDays(this.now, this.tz, 14, this.startOffset);
+    const timeline = this._timeline();
+    const out = [];
+    for (const day of days) {
+      const rows = this._rowsOn(timeline, day).filter((r) => !r.kind);
+      const meals = this._mealsOn(day);
+      // A forecast alone does not make a day worth listing.
+      const badges = badgesOn(day, { badges: this.badges || [], badgeEvents: this.model?.badges || [], hass: this.hass, tz: this.tz });
+      if (!rows.length && !meals.length && !badges.length) continue;
+      const extras = this._extras(day, findClashes(rows));
+      out.push(html`<div class="ad">
+        <div class="adh ${day.isToday ? 'today' : ''}">${formatDate(day.date, this.locale, this.tz, { weekday: 'short', day: 'numeric' })}
+          <small>${formatDate(day.date, this.locale, this.tz, { month: 'short' })}</small></div>
+        <div>
+          ${extras}
+          ${meals.map((m) => html`<div class="meal" style="--tint:var(--fh-surface)">${m.summary}</div>`)}
+          ${rows.map((r) => html`<div class="row" style=${this._style(r.person)}>
+            <span class="tm">${r.allDay || r.event.allDay ? t(this.lang, 'all_day') : this._fmt(r.event.start)}</span>
+            ${this._avatars(r.people || [r.person])}
+            ${this._icon(r.event)}
+            <span class="nm">${r.event.summary}</span>
+            ${r.event.location ? html`<span class="loc">· ${r.event.location}</span>` : nothing}
+          </div>`)}
+        </div>
+      </div>`);
+    }
+    return html`<div class="agenda">${out.length ? out : html`<div class="empty">${t(this.lang, 'nothing_on')}</div>`}</div>`;
   }
 }
 

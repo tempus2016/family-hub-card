@@ -1,5 +1,5 @@
 import { LitElement, html, css, nothing } from 'lit';
-import { PALETTE, PALETTES } from '../data/config.js';
+import { PALETTE, PALETTES, CALENDAR_VIEWS } from '../data/config.js';
 import { THEME_IDS, FONTS, CORNERS, TEXT_SIZES } from '../styles/theme.js';
 
 const THEME_LABELS = {
@@ -251,7 +251,7 @@ export class FamilyHubCardEditor extends LitElement {
         </label>
         <label>Calendar view
           <select @change=${(e) => this._setCard('calendar_view', e.target.value === 'schedule' ? '' : e.target.value)}>
-            ${['schedule', 'week', 'month', 'day'].map(
+            ${CALENDAR_VIEWS.map(
               (v) => html`<option value=${v} ?selected=${(c.calendar_view || 'schedule') === v}>${v}</option>`,
             )}
           </select>
