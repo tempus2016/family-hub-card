@@ -183,6 +183,54 @@ lists:
     icon: mdi:bag-suitcase-outline
 ```
 
+### House
+
+With `buttons` set, a House screen shows who is home and large buttons for
+the scenes, scripts and switches the family uses at the door. Scenes and
+scripts run, buttons press, locks lock or unlock, anything else toggles and
+lights up while on. Each person with a `person` entity shows home, away or
+the zone they are in, here, on the Today screen and as a dot on their header
+avatar.
+
+The header can also carry **status chips**, each shown only while its
+condition is true, a **banner** for the thing nobody may miss (dismissed per
+device until it changes), and **kitchen timers** on `timer.*` helpers that
+keep running while the tablet sleeps.
+
+```yaml
+buttons:
+  - scene.leaving
+  - script.bedtime
+  - entity: light.kitchen
+    name: Kitchen lights
+header:
+  chips:
+    - entity: binary_sensor.washing_done
+      label: Washing finished
+      icon: mdi:washing-machine
+    - entity: lock.back_door
+      state: unlocked
+      label: Back door unlocked
+    - entity: sensor.car_battery
+      above: 0
+      label: Car charging {state}{unit}
+  banner:
+    entity: input_text.family_notice
+    icon: mdi:alert-circle-outline
+timers:
+  entities: [timer.kitchen_1, timer.kitchen_2]
+  presets:
+    - name: Pasta
+      minutes: 10
+    - name: Screen time
+      minutes: 30
+```
+
+A chip with no condition shows while its entity is in any state other than
+off, closed, locked, idle, unknown and the like. `state` and `not_state` take
+one value or a list; `above` and `below` compare numbers. Labels can use
+`{state}`, `{unit}` and `{name}`.
+
 ### Rewards
 
 TaskMate's catalogue for each child, with their balance against every cost.
@@ -263,7 +311,7 @@ people:
 | `tint` | `normal` | How strongly each person's colour fills their tiles: `soft`, `normal`, `bold` |
 | `palette` | `default` | Colours for people without a `color`: `default`, `earth`, `bright`, `pastel`, `colourblind` |
 | `family_name` | — | Header title. Shows today's date when empty |
-| `home` | `calendar` | Screen the card opens on and returns to: `today`, `calendar`, `tasks`, `meals`, `lists`, `rewards` |
+| `home` | `calendar` | Screen the card opens on and returns to: `today`, `calendar`, `tasks`, `meals`, `lists`, `house`, `rewards` |
 | `calendar_view` | `schedule` | `schedule`, `three`, `week`, `month`, `day` or `agenda`. (Legacy `view:` still works: agenda→day, columns→schedule) |
 | `return_to_today` | `120` | Seconds idle before the card snaps back to the home screen and today. `0` disables |
 | `refresh_interval` | `300` | Seconds; minimum 60. One HTTP call per calendar per refresh |
@@ -284,6 +332,10 @@ people:
 | `notes` | — | A `todo.*` list shown as a notes board on the Lists screen |
 | `family_jobs` | — | A `todo.*` list of shared jobs that record who did them. `{ entity, reset_daily: true }` reopens them each day |
 | `lists` | — | More `todo.*` lists for the Lists screen: an entity, or `{ entity, name, icon }` |
+| `buttons` | — | Entities for the House screen: an entity, or `{ entity, name, icon, color }` |
+| `header.chips` | — | Status chips shown while their condition holds: `{ entity, state, not_state, above, below, label, icon, color }` |
+| `header.banner` | — | One dismissible notice, same keys as a chip. Without `label` an `input_text` or sensor shows its state |
+| `timers` | — | `timer.*` helpers for kitchen timers: a list, or `{ entities, presets }` with presets as minutes or `{ name, minutes }` |
 | `shopping_list` | — | A `todo.*` list that "Add ingredients to shopping" writes to |
 | `day_badges` | — | Entities shown as chips under a day's heading. A calendar shows each event on the days it covers; any other entity shows on the date its state names |
 | `countdowns` | — | Days to go: `name` + `date` (`2026-12-25`, or `12-25` for every year), an entity whose state is a date, or a calendar (its next two events). Up to four show |

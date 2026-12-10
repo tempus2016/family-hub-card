@@ -4,6 +4,7 @@ import { todayDigest, minutesUntil } from '../data/today.js';
 import { formatTime, formatDate } from '../format.js';
 import { t } from '../i18n.js';
 import { travelMinutes, leaveTime, driverOf } from '../data/leave-by.js';
+import { whereIs } from '../data/presence.js';
 
 /**
  * A glance before leaving the house: per person, what is happening now and
@@ -30,6 +31,7 @@ export class FamilyHubTodayScreen extends LitElement {
       .pcol { background: var(--tint-soft); border-radius: var(--fh-radius); padding: 14px; display: grid; gap: 10px; cursor: pointer; text-align: left; width: 100%; }
       .who { display: flex; align-items: center; gap: 10px; }
       .who .nm { font-family: var(--fh-serif); font-size: 21px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .zone { font-family: var(--fh-sans); font-size: 12.5px; color: var(--fh-text-2); white-space: nowrap; }
       .left { background: var(--tint); border-radius: var(--fh-round, 999px); padding: 3px 10px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
       .left.done { background: var(--pc); color: #fff; }
       .ev { background: var(--tint); border-radius: var(--fh-radius-s); padding: 10px 12px; outline: var(--fh-edge, none); outline-offset: -1px; }
@@ -62,6 +64,13 @@ export class FamilyHubTodayScreen extends LitElement {
     if (mins < 60) return t(this.lang, 'in_minutes', { n: mins });
     if (mins < 180) return t(this.lang, 'in_hours', { h: Math.floor(mins / 60), m: mins % 60 });
     return formatTime(e.start, this.locale, this.tz);
+  }
+
+  _where(p) {
+    if (!p.person) return nothing;
+    const w = whereIs(this.hass, p.person);
+    if (!w.known) return nothing;
+    return html`<span class="zone">${w.home ? t(this.lang, 'at_home') : w.zone || t(this.lang, 'away')}</span>`;
   }
 
   _leave(e, now) {
@@ -114,6 +123,7 @@ export class FamilyHubTodayScreen extends LitElement {
       <div class="who">
         <span class="av">${p.picture ? html`<img src=${p.picture} alt="" />` : p.icon ? html`<ha-icon icon=${p.icon}></ha-icon>` : p.initials}</span>
         <span class="nm">${p.name}</span>
+        ${this._where(p)}
         ${total ? html`<span class="left ${left ? '' : 'done'}">${left ? t(this.lang, 'n_left', { n: left }) : t(this.lang, 'all_done')}</span>` : nothing}
       </div>
       ${allDay.length ? html`<div class="allday">${allDay.map((e) => html`<span>${e.summary}</span>`)}</div>` : nothing}
