@@ -34,7 +34,7 @@ export class FamilyHubTimerSheet extends LitElement {
       .state { font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--fh-text-3); font-weight: 600; }
       .earn { font-weight: 600; color: var(--pc); margin-bottom: 6px; }
       .controls { display: flex; justify-content: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
-      .btn { min-height: 52px; padding: 0 26px; border-radius: 999px; font-weight: 600; font-size: 16px; display: inline-flex; align-items: center; gap: 8px; }
+      .btn { min-height: 52px; padding: 0 26px; border-radius: var(--fh-round, 999px); font-weight: 600; font-size: 16px; display: inline-flex; align-items: center; gap: 8px; }
       .btn ha-icon { --mdc-icon-size: 20px; }
       .btn.start { background: var(--pc); color: #fff; }
       .btn.pause { background: var(--tint); color: var(--fh-text); }

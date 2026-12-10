@@ -46,8 +46,8 @@ export class FamilyHubCalendarScreen extends LitElement {
       .day .dh .num { font-weight: 600; }
       .day.today .dh .num { background: var(--fh-today); color: #fff; border-radius: 50%; width: 32px; height: 32px; display: inline-grid; place-items: center; font-size: 18px; transform: translateY(-2px); }
       .day .count { color: var(--fh-text-2); font-size: 13px; padding: 0 2px 10px; }
-      .meal { background: var(--tint); border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 500; margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .card { background: var(--tint); border-radius: var(--fh-radius-s); padding: 10px 12px 10px 14px; margin-bottom: 8px; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: end; cursor: pointer; }
+      .meal { background: var(--tint); border-radius: var(--fh-round, 999px); padding: 5px 12px; font-size: 13px; font-weight: 500; margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .card { background: var(--tint); outline: var(--fh-edge, none); outline-offset: -1px; border-radius: var(--fh-radius-s); padding: 10px 12px 10px 14px; margin-bottom: 8px; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: end; cursor: pointer; }
       .card.past { opacity: .55; }
       .card .t { font-weight: 600; font-size: 15px; grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; min-width: 0; }
       .card .t .tap { margin: -10px -4px -10px -10px; }
@@ -56,7 +56,7 @@ export class FamilyHubCalendarScreen extends LitElement {
       .card .avs { display: flex; }
       .card .avs .av { box-shadow: 0 0 0 2px var(--tint); margin-left: -6px; }
       .card .avs .av:first-child { margin-left: 0; }
-      .chorepill { display: flex; align-items: center; gap: 8px; background: var(--tint-soft); border: 1.5px solid var(--tint-strong); border-radius: 999px; padding: 4px 10px 4px 4px; font-size: 13px; font-weight: 600; margin-bottom: 8px; cursor: pointer; width: 100%; text-align: left; color: var(--fh-text); }
+      .chorepill { display: flex; align-items: center; gap: 8px; background: var(--tint-soft); border: 1.5px solid var(--tint-strong); border-radius: var(--fh-round, 999px); padding: 4px 10px 4px 4px; font-size: 13px; font-weight: 600; margin-bottom: 8px; cursor: pointer; width: 100%; text-align: left; color: var(--fh-text); }
       .chorepill .av.sm { flex-shrink: 0; }
       .chorepill ha-icon { --mdc-icon-size: 16px; margin-left: auto; color: var(--pc); }
       .detail { grid-column: 1 / -1; font-size: 13px; color: var(--fh-text-2); line-height: 1.45; white-space: pre-line; padding-top: 4px; }
@@ -69,12 +69,12 @@ export class FamilyHubCalendarScreen extends LitElement {
       .tgrid .today .dh .num { background: var(--fh-today); color: #fff; border-radius: 50%; width: 30px; height: 30px; display: inline-grid; place-items: center; font-size: 17px; }
       .allday { min-height: 6px; padding-bottom: 6px; }
       .allday .meal, .allday .pillev { margin-bottom: 4px; }
-      .pillev { background: var(--tint); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .pillev { background: var(--tint); border-radius: var(--fh-round, 999px); padding: 4px 10px; font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .tcol { position: relative; height: calc(var(--rows) * ${ROWH}px); background: repeating-linear-gradient(to bottom, var(--fh-line) 0 1px, transparent 1px ${ROWH}px); border-radius: 4px; }
       .tcol.today { background-color: var(--fh-surface); }
       .gutter { position: relative; height: calc(var(--rows) * ${ROWH}px); }
       .gutter span { position: absolute; left: 0; transform: translateY(-50%); font-size: 12px; color: var(--fh-text-3); }
-      .tev { position: absolute; background: var(--tint); border-radius: 10px; padding: 6px 8px; overflow: hidden; font-size: 12.5px; cursor: pointer; }
+      .tev { position: absolute; background: var(--tint); outline: var(--fh-edge, none); outline-offset: -1px; border-radius: var(--fh-radius-s); padding: 6px 8px; overflow: hidden; font-size: 12.5px; cursor: pointer; }
       .tev b { display: flex; align-items: center; gap: 4px; font-weight: 600; font-size: 13px; }
       .tev b .tap { margin: -10px -6px -10px -12px; transform: scale(.8); }
       .tev .av.sm { position: absolute; right: 6px; bottom: 6px; }
@@ -84,7 +84,7 @@ export class FamilyHubCalendarScreen extends LitElement {
       /* month */
       .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
       .month .wd { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--fh-text-3); text-align: center; padding-bottom: 4px; }
-      .mcell { background: var(--fh-surface); border-radius: 12px; min-height: 92px; padding: 8px; cursor: pointer; text-align: left; display: block; width: 100%; }
+      .mcell { background: var(--fh-surface); border-radius: var(--fh-radius-s); min-height: 92px; padding: 8px; cursor: pointer; text-align: left; display: block; width: 100%; }
       .mcell .d { font-family: var(--fh-serif); font-size: 16px; color: var(--fh-text-2); margin-bottom: 6px; }
       .mcell.out { opacity: .45; }
       .mcell.today .d { background: var(--fh-today); color: #fff; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; font-size: 14px; }

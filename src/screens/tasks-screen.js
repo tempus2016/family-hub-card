@@ -38,7 +38,7 @@ export class FamilyHubTasksScreen extends LitElement {
       .ph { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; }
       .ph .nm { font-family: var(--fh-serif); font-size: 24px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .ph .pills { grid-column: 2; display: flex; gap: 8px; flex-wrap: wrap; }
-      .mini { background: var(--tint); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; font-weight: 500; display: inline-flex; gap: 6px; align-items: center; }
+      .mini { background: var(--tint); border-radius: var(--fh-round, 999px); padding: 4px 10px; font-size: 12.5px; font-weight: 500; display: inline-flex; gap: 6px; align-items: center; }
       .ring { width: 12px; height: 12px; border-radius: 50%; background: conic-gradient(var(--pc) var(--pct), var(--tint-strong) 0); }
       .periods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 14px 0 6px; }
       .per { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; color: var(--fh-text-2); }
@@ -47,11 +47,11 @@ export class FamilyHubTasksScreen extends LitElement {
       .per .c::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--pc) var(--pct, 0%), transparent 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); }
       .per.faded { opacity: .45; }
       .per.now { color: var(--fh-text); font-weight: 600; }
-      .tile { background: var(--tint); border-radius: 16px; padding: 12px 12px 10px; margin-bottom: 8px; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 6px; }
+      .tile { background: var(--tint); outline: var(--fh-edge, none); outline-offset: -1px; border-radius: var(--fh-radius-s); padding: 12px 12px 10px; margin-bottom: 8px; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 6px; }
       .tile .hero { grid-column: 1 / -1; text-align: center; padding: 4px 0 6px; color: var(--pc); }
       .tile .hero ha-icon { --mdc-icon-size: 44px; }
       .tile .n { font-weight: 600; font-size: 15px; }
-      .tile .stars { background: var(--fh-page); border-radius: 999px; padding: 2px 8px; font-size: 12px; display: inline-flex; gap: 4px; align-items: center; margin-top: 4px; width: max-content; }
+      .tile .stars { background: var(--fh-page); border-radius: var(--fh-round, 999px); padding: 2px 8px; font-size: 12px; display: inline-flex; gap: 4px; align-items: center; margin-top: 4px; width: max-content; }
       .tile .stars ha-icon { --mdc-icon-size: 14px; color: var(--fh-star); }
       .tile.done { background: var(--tint-strong); }
       .tile.done .n { text-decoration: line-through; opacity: .75; }

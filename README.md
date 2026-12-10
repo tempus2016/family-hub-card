@@ -75,9 +75,23 @@ Redeem asks for a second tap, then files a claim for a parent to approve.
 
 ### Settings
 
-Theme (follows Home Assistant on `auto`), home screen, calendar view and
-hide-completed, stored per device so the wall tablet can stay dark and open on
-Tasks while your phone does something else.
+Theme, night theme, type, corners, text size and colour strength, plus home
+screen, calendar view and hide-completed, stored per device so the wall tablet
+can stay dark and open on Tasks while your phone does something else.
+
+### Themes
+
+Ten built-in themes: **Skylight** and **Skylight Dark** (the original look),
+**Paper**, **Fjord**, **Forest**, **Candy**, **Chalkboard**, **Sunset**,
+**Midnight** (true black for a tablet that stays on at night) and **High
+contrast**. `theme: auto` follows Home Assistant's light or dark mode, and
+`theme: ha` borrows the colours of your dashboard's own Home Assistant theme.
+
+A night theme takes over from sunset to sunrise (from `sun.sun`), or between
+`night_start` and `night_end`. Type pairing, corner shape, text size and how
+strongly each person's colour shows are separate choices, and `palette` picks
+the colours people get when they have no `color` of their own, including a
+colour-blind safe set.
 
 The card follows the Home Assistant profile for language (English,
 Portuguese and German) and 12- or 24-hour time. Avatars come from the person's photo,
@@ -125,7 +139,14 @@ people:
 
 | Option | Default | Notes |
 |---|---|---|
-| `theme` | `auto` | `auto` follows Home Assistant's dark mode. `dark` or `light` pins it — useful for a wall tablet |
+| `theme` | `auto` | `auto` follows Home Assistant's dark mode. `ha` uses your Home Assistant theme's colours. Or pin one: `light`, `dark`, `paper`, `fjord`, `forest`, `candy`, `chalkboard`, `sunset`, `midnight`, `high_contrast` |
+| `night_theme` | — | A theme used at night, e.g. `midnight` |
+| `night_start` / `night_end` | — | `HH:MM` window for the night theme. Without them, night is sunset to sunrise from `sun.sun` |
+| `font` | `classic` | `classic` (serif titles), `friendly` (all rounded sans), `bookish` (all serif), `system` |
+| `corners` | `round` | `square`, `soft`, `round`, `bubbly` |
+| `text_size` | `normal` | `small`, `normal`, `large`, `huge`. Scales the whole card for reading across a room |
+| `tint` | `normal` | How strongly each person's colour fills their tiles: `soft`, `normal`, `bold` |
+| `palette` | `default` | Colours for people without a `color`: `default`, `earth`, `bright`, `pastel`, `colourblind` |
 | `family_name` | — | Header title. Shows today's date when empty |
 | `home` | `calendar` | Screen the card opens on and returns to: `calendar`, `tasks`, `rewards` |
 | `calendar_view` | `schedule` | `schedule`, `week`, `month` or `day`. (Legacy `view:` still works: agenda→day, columns→schedule) |

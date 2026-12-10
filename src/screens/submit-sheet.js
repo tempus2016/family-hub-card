@@ -38,12 +38,12 @@ export class FamilyHubSubmitSheet extends LitElement {
       .unit { text-align: center; color: var(--fh-text-2); margin-top: 4px; }
       textarea { width: 100%; min-height: 96px; border-radius: 12px; border: 1px solid var(--fh-line); background: var(--fh-surface); color: var(--fh-text); font: inherit; font-size: 16px; padding: 10px 12px; resize: vertical; }
       .photo { display: grid; gap: 10px; justify-items: center; }
-      .photo label { display: inline-flex; align-items: center; gap: 8px; min-height: var(--fh-touch); padding: 0 18px; border-radius: 999px; background: var(--tint, var(--fh-surface)); font-weight: 600; cursor: pointer; }
+      .photo label { display: inline-flex; align-items: center; gap: 8px; min-height: var(--fh-touch); padding: 0 18px; border-radius: var(--fh-round, 999px); background: var(--tint, var(--fh-surface)); font-weight: 600; cursor: pointer; }
       .photo input { position: absolute; width: 1px; height: 1px; opacity: 0; }
       img.preview { max-width: 100%; max-height: 220px; border-radius: 12px; object-fit: cover; }
       .err { color: var(--error-color, #d64545); font-size: 14px; margin-top: 12px; }
       .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
-      .btn { min-height: var(--fh-touch); padding: 0 20px; border-radius: 999px; font-weight: 600; font-size: 15px; }
+      .btn { min-height: var(--fh-touch); padding: 0 20px; border-radius: var(--fh-round, 999px); font-weight: 600; font-size: 15px; }
       .btn.cancel { color: var(--fh-text-2); }
       .btn.go { background: var(--pc, var(--fh-fab)); color: #fff; }
       .btn[disabled] { opacity: .45; cursor: default; }

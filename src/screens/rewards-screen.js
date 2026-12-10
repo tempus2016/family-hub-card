@@ -27,16 +27,16 @@ export class FamilyHubRewardsScreen extends LitElement {
       .toolbar .avs { display: flex; gap: 6px; }
       .toolbar .av { cursor: pointer; }
       .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
-      .rw { background: var(--fh-surface); border-radius: var(--fh-radius); padding: 20px 18px 16px; text-align: center; }
+      .rw { background: var(--fh-surface); outline: var(--fh-edge, none); outline-offset: -1px; border-radius: var(--fh-radius); padding: 20px 18px 16px; text-align: center; }
       .rw.off { opacity: .5; }
       .rw .hero { color: var(--pc); }
       .rw .hero ha-icon { --mdc-icon-size: 56px; }
       .rw .t { font-family: var(--fh-serif); font-size: 21px; margin: 8px 0 12px; }
-      .rw .bar { height: 32px; border-radius: 999px; background: var(--tint-soft); position: relative; overflow: hidden; display: grid; place-items: center; font-weight: 600; font-size: 14px; }
+      .rw .bar { height: 32px; border-radius: var(--fh-round, 999px); background: var(--tint-soft); position: relative; overflow: hidden; display: grid; place-items: center; font-weight: 600; font-size: 14px; }
       .rw .bar i { position: absolute; inset: 0 auto 0 0; width: var(--pct); background: var(--tint); }
       .rw .bar span { position: relative; display: inline-flex; gap: 6px; align-items: center; }
       .rw .bar ha-icon { --mdc-icon-size: 16px; color: var(--fh-star); }
-      .rw .go { margin-top: 10px; background: var(--pc); color: #fff; border-radius: 999px; min-height: var(--fh-touch); padding: 0 18px; font-weight: 600; font-size: 13.5px; }
+      .rw .go { margin-top: 10px; background: var(--pc); color: #fff; border-radius: var(--fh-round, 999px); min-height: var(--fh-touch); padding: 0 18px; font-weight: 600; font-size: 13.5px; }
       .rw .go.armed { background: var(--fh-today); }
       .rw .req { margin-top: 12px; font-size: 13px; color: var(--fh-text-2); font-weight: 500; }
       .err { color: var(--error-color, #d64545); font-size: 13px; margin-top: 10px; }

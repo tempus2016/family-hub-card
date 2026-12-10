@@ -1,7 +1,21 @@
+import { THEME_IDS, FONTS, CORNERS, TEXT_SIZES, TINT_SCALE } from '../styles/theme.js';
+
 export const PALETTE = [
   '#4A9EFF', '#FF4A87', '#FFB84A', '#4ADE80',
   '#A78BFA', '#22D3EE', '#F97316', '#E879F9',
 ];
+
+/**
+ * Colour sets for people without a `color`. `colourblind` is the Okabe-Ito
+ * set, which stays distinguishable for the common forms of colour blindness.
+ */
+export const PALETTES = {
+  default: PALETTE,
+  earth: ['#a8627a', '#5d8a7d', '#c9803a', '#5c7ea8', '#8a7a4e', '#9a6aa8', '#4f8f6a', '#b5654a'],
+  bright: ['#b14bff', '#00c2c7', '#ff8a00', '#2f8dff', '#ff4f9a', '#1fb87a', '#ffb400', '#7a5cff'],
+  pastel: ['#c49be0', '#7fcfd2', '#f5b383', '#8cbcf2', '#f09bb4', '#93d6a8', '#f2d27e', '#b4a7f0'],
+  colourblind: ['#0072b2', '#e69f00', '#009e73', '#cc79a7', '#d55e00', '#56b4e9', '#f0e442', '#000000'],
+};
 
 /** Neutral by design: the shared row belongs to nobody in particular. */
 export const SHARED_COLOR = '#9AA3B8';
@@ -12,7 +26,8 @@ const CALENDAR_VIEWS = ['schedule', 'week', 'month', 'day'];
 // What the old single `view` meant, now that the calendar has its own picker.
 const LEGACY_VIEW = { agenda: 'day', week: 'week', columns: 'schedule' };
 const HOMES = ['calendar', 'tasks', 'rewards'];
-const THEMES = ['auto', 'dark', 'light'];
+const THEMES = ['auto', 'ha', ...THEME_IDS];
+const TIME_RE = /^([01]?\d|2[0-3]):[0-5]\d$/;
 const WEEK_STARTS = ['monday', 'sunday', 'today'];
 
 // A person's colour is interpolated into a `style="--pc:…"` attribute. That
@@ -66,6 +81,32 @@ export function normaliseConfig(raw) {
     throw new Error(`family-hub-card: unknown \`theme\` "${theme}" — expected one of ${THEMES.join(', ')}`);
   }
 
+  const nightTheme = cfg.night_theme || null;
+  if (nightTheme && !THEMES.includes(nightTheme)) {
+    throw new Error(`family-hub-card: unknown \`night_theme\` "${nightTheme}" — expected one of ${THEMES.join(', ')}`);
+  }
+  for (const key of ['night_start', 'night_end']) {
+    if (cfg[key] != null && !TIME_RE.test(String(cfg[key]))) {
+      throw new Error(`family-hub-card: \`${key}\` "${cfg[key]}" must be a time like 21:00`);
+    }
+  }
+  if ((cfg.night_start == null) !== (cfg.night_end == null)) {
+    throw new Error('family-hub-card: set both `night_start` and `night_end`, or neither to follow sunset and sunrise');
+  }
+  const pick = (key, allowed, fallback) => {
+    const v = cfg[key] ?? fallback;
+    if (!allowed.includes(v)) {
+      throw new Error(`family-hub-card: unknown \`${key}\` "${v}" — expected one of ${allowed.join(', ')}`);
+    }
+    return v;
+  };
+  const font = pick('font', Object.keys(FONTS), 'classic');
+  const corners = pick('corners', Object.keys(CORNERS), 'round');
+  const textSize = pick('text_size', Object.keys(TEXT_SIZES), 'normal');
+  const tintStrength = pick('tint', Object.keys(TINT_SCALE), 'normal');
+  const paletteName = cfg.palette === 'colorblind' ? 'colourblind' : pick('palette', Object.keys(PALETTES), 'default');
+  const colours = PALETTES[paletteName];
+
   const calendarView = cfg.calendar_view || (cfg.view ? LEGACY_VIEW[view] : null) || 'schedule';
   if (!CALENDAR_VIEWS.includes(calendarView)) {
     throw new Error(`family-hub-card: unknown \`calendar_view\` "${calendarView}" — expected one of ${CALENDAR_VIEWS.join(', ')}`);
@@ -101,7 +142,7 @@ export function normaliseConfig(raw) {
     return {
       id,
       name: p.name,
-      color: checkColour(p.color, p.name) || PALETTE[i % PALETTE.length],
+      color: checkColour(p.color, p.name) || colours[i % colours.length],
       initials: p.initials || String(p.name).trim()[0].toUpperCase(),
       calendars,
       todo: p.todo || null,
@@ -167,6 +208,14 @@ export function normaliseConfig(raw) {
     taskmateRewards: cfg.taskmate_rewards || null,
     mealsCalendar: cfg.meals_calendar || null,
     theme,
+    nightTheme,
+    nightStart: cfg.night_start ?? null,
+    nightEnd: cfg.night_end ?? null,
+    font,
+    corners,
+    textSize,
+    tint: tintStrength,
+    palette: paletteName,
     weekStart,
     refreshInterval: Math.max(60, Number(cfg.refresh_interval ?? 300)),
     returnToToday: cfg.return_to_today === 0 ? 0 : Math.max(10, Number(cfg.return_to_today ?? 120)),
