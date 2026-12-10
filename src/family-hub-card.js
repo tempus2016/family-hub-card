@@ -5,7 +5,7 @@ import {
 import { normaliseConfig, CALENDAR_VIEWS } from './data/config.js';
 import { HubData } from './data/hub-data.js';
 import { msUntilNextMinute, localParts } from './data/time.js';
-import { weekStartOffset, monthStartOffset, monthGrid } from './data/calendar-grid.js';
+import { weekStartOffset, monthStartOffset, monthGrid, buildDays } from './data/calendar-grid.js';
 import { effectiveSettings, saveSettings } from './data/settings.js';
 import { t, pickLanguage } from './i18n.js';
 import { recentDays } from './data/activity.js';
@@ -14,6 +14,11 @@ import { formatTime, formatDate } from './format.js';
 import { subscribeForecast, forecastByDay } from './data/forecast.js';
 import { countdownItems } from './data/countdowns.js';
 import './screens/today-screen.js';
+import './screens/meals-screen.js';
+import { favourites, mealFields } from './data/meals.js';
+import { canDelete, deleteEvent } from './add/event-edit.js';
+import { createEvent } from './add/add-controller.js';
+
 import './screens/calendar-screen.js';
 import './screens/tasks-screen.js';
 import './screens/rewards-screen.js';
@@ -44,6 +49,7 @@ const RAIL_ICONS = {
   today: 'mdi:home-outline',
   calendar: 'mdi:calendar-blank-outline',
   tasks: 'mdi:check',
+  meals: 'mdi:silverware-fork-knife',
   rewards: 'mdi:star-outline',
   settings: 'mdi:cog-outline',
 };
@@ -287,6 +293,7 @@ class FamilyHubCard extends LitElement {
     const now = new Date();
     // Today looks at today and the week ahead, whatever the calendar's view.
     if (this._screen === 'today') return 0;
+    if (this._screen === 'meals') return this._offset + weekStartOffset(now, this._tz, this._config.weekStart);
     switch (this._calView) {
       case 'day':
       case 'three':
@@ -297,7 +304,7 @@ class FamilyHubCard extends LitElement {
   }
 
   get _windowDays() {
-    if (this._screen === 'today') return 7;
+    if (this._screen === 'today' || this._screen === 'meals') return 7;
     return { day: 1, three: 3, agenda: 14, month: 42 }[this._calView] || 7;
   }
 
@@ -310,7 +317,8 @@ class FamilyHubCard extends LitElement {
   get _isToday() { return this._calView === 'month' ? !this._monthShift : !this._offset; }
 
   _page(direction) {
-    if (this._calView === 'month') this._monthShift += direction;
+    if (this._screen === 'meals') this._offset += direction * 7;
+    else if (this._calView === 'month') this._monthShift += direction;
     else this._offset += direction * ({ day: 1, three: 3, agenda: 14 }[this._calView] || 7);
     this._afterInteraction();
   }
@@ -353,6 +361,8 @@ class FamilyHubCard extends LitElement {
   }
 
   _setScreen(screen) {
+    // Meals pages by week from this week, whatever the calendar was showing.
+    if (screen === 'meals' || this._screen === 'meals') this._offset = 0;
     this._screen = screen;
     this._afterInteraction();
   }
@@ -527,7 +537,7 @@ class FamilyHubCard extends LitElement {
                 ${screen === 'calendar' ? html`<label class="pill sel"><select .value=${this._calView} @change=${(e) => this._setCalView(e.target.value)}>
                   ${CALENDAR_VIEWS.map((v) => html`<option value=${v} ?selected=${v === this._calView}>${t(lang, v)}</option>`)}
                 </select></label>` : nothing}
-                ${screen === 'calendar' ? html`
+                ${screen === 'calendar' || screen === 'meals' ? html`
                   <button class="pill icon" aria-label=${t(lang, 'previous')} @click=${() => this._page(-1)}>‹</button>
                   <button class="pill" @click=${() => this._today()}>${t(lang, 'today')}</button>
                   <button class="pill icon" aria-label=${t(lang, 'next_page')} @click=${() => this._page(1)}>›</button>` : nothing}
@@ -563,6 +573,35 @@ class FamilyHubCard extends LitElement {
     });
   }
 
+  async _onMealAdd({ date, slot, title }) {
+    const res = await createEvent(this._hass, mealFields(date, slot, title, this._config.mealsCalendar));
+    if (res.ok) this._hub?.refresh();
+    this._afterInteraction();
+  }
+
+  async _onMealRemove(event) {
+    const res = await deleteEvent(this._hass, event);
+    if (res.ok) this._hub?.refresh();
+    this._afterInteraction();
+  }
+
+  /** Each ingredient once, in the order the week lists them. */
+  async _onMealShop(items) {
+    const seen = new Set();
+    for (const item of items) {
+      const k = item.toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      try {
+        await this._hass.callService('todo', 'add_item', { entity_id: this._config.shoppingList, item });
+      } catch (err) {
+        console.warn('family-hub-card: could not add to the shopping list', err);
+        break;
+      }
+    }
+    this._afterInteraction();
+  }
+
   _railButton(s, current, lang) {
     return html`<button class=${s === current ? 'on' : ''} data-screen=${s} @click=${() => this._setScreen(s)}>
       <ha-icon icon=${RAIL_ICONS[s]}></ha-icon>${t(lang, s)}
@@ -586,6 +625,18 @@ class FamilyHubCard extends LitElement {
           @chore-needs=${(e) => this._onChoreNeeds(e)}
           @all-done=${() => { if (this._settings.sound) playDone(); }}
         ></family-hub-tasks-screen>`;
+      case 'meals': {
+        const mealsCal = this._config.mealsCalendar;
+        const canAdd = Boolean((this._hass.states[mealsCal]?.attributes?.supported_features || 0) & 1);
+        return html`<family-hub-meals-screen
+          .meals=${model.meals} .days=${buildDays(now, tz, 7, this._startOffset)} .now=${now} .tz=${tz} .lang=${lang} .locale=${locale}
+          .slots=${this._config.mealSlots} .favourites=${favourites(this._config.mealFavourites, model.meals)}
+          .canAdd=${canAdd} .canRemove=${(ev) => canDelete(this._hass, ev)} .shopping=${Boolean(this._config.shoppingList)}
+          @meal-add=${(e) => this._onMealAdd(e.detail)}
+          @meal-remove=${(e) => this._onMealRemove(e.detail.event)}
+          @meal-shop=${(e) => this._onMealShop(e.detail.items)}
+        ></family-hub-meals-screen>`;
+      }
       case 'rewards':
         return html`<family-hub-rewards-screen
           .hass=${this._hass} .model=${model} .rewardsEntity=${this._config.taskmateRewards}
