@@ -15,6 +15,7 @@ import { subscribeForecast, forecastByDay } from './data/forecast.js';
 import { countdownItems } from './data/countdowns.js';
 import './screens/today-screen.js';
 import './screens/meals-screen.js';
+import './screens/lists-screen.js';
 import { favourites, mealFields } from './data/meals.js';
 import { canDelete, deleteEvent } from './add/event-edit.js';
 import { createEvent } from './add/add-controller.js';
@@ -50,6 +51,7 @@ const RAIL_ICONS = {
   calendar: 'mdi:calendar-blank-outline',
   tasks: 'mdi:check',
   meals: 'mdi:silverware-fork-knife',
+  lists: 'mdi:format-list-checks',
   rewards: 'mdi:star-outline',
   settings: 'mdi:cog-outline',
 };
@@ -637,6 +639,13 @@ class FamilyHubCard extends LitElement {
           @meal-shop=${(e) => this._onMealShop(e.detail.items)}
         ></family-hub-meals-screen>`;
       }
+      case 'lists':
+        return html`<family-hub-lists-screen
+          .hass=${this._hass} .lists=${this._config.lists} .notes=${this._config.notes} .jobs=${this._config.familyJobs}
+          .people=${this._config.people.filter((p) => !p.hidden && !p.shared)}
+          .now=${now} .tz=${tz} .lang=${lang} .locale=${locale} .scheme=${scheme}
+          @interaction=${() => this._afterInteraction()}
+        ></family-hub-lists-screen>`;
       case 'rewards':
         return html`<family-hub-rewards-screen
           .hass=${this._hass} .model=${model} .rewardsEntity=${this._config.taskmateRewards}

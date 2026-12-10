@@ -244,7 +244,7 @@ export class FamilyHubCardEditor extends LitElement {
         </label>
         <label>Home screen
           <select @change=${(e) => this._setCard('home', e.target.value === 'calendar' ? '' : e.target.value)}>
-            ${['today', 'calendar', 'tasks', 'meals', 'rewards'].map(
+            ${['today', 'calendar', 'tasks', 'meals', 'lists', 'rewards'].map(
               (v) => html`<option value=${v} ?selected=${(c.home || 'calendar') === v}>${v}</option>`,
             )}
           </select>

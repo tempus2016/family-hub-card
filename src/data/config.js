@@ -3,6 +3,7 @@ import { normaliseBadges } from './badges.js';
 import { normaliseCountdowns } from './countdowns.js';
 import { normaliseLeaveBy } from './leave-by.js';
 import { normaliseMealSlots, normaliseFavourites } from './meals.js';
+import { normaliseLists, normaliseNotes, normaliseJobs } from './lists.js';
 
 export const PALETTE = [
   '#4A9EFF', '#FF4A87', '#FFB84A', '#4ADE80',
@@ -29,7 +30,7 @@ const VIEWS = ['agenda', 'columns', 'week'];
 export const CALENDAR_VIEWS = ['schedule', 'three', 'week', 'month', 'day', 'agenda'];
 // What the old single `view` meant, now that the calendar has its own picker.
 const LEGACY_VIEW = { agenda: 'day', week: 'week', columns: 'schedule' };
-const HOMES = ['today', 'calendar', 'tasks', 'meals', 'rewards'];
+const HOMES = ['today', 'calendar', 'tasks', 'meals', 'lists', 'rewards'];
 const THEMES = ['auto', 'ha', ...THEME_IDS];
 const TIME_RE = /^([01]?\d|2[0-3]):[0-5]\d$/;
 const WEEK_STARTS = ['monday', 'sunday', 'today'];
@@ -212,6 +213,10 @@ export function normaliseConfig(raw) {
   // The rail only ever shows screens that can work: Rewards needs the sensor.
   const screens = ['today', 'calendar', 'tasks'];
   if (cfg.meals_calendar) screens.push('meals');
+  const lists = normaliseLists(cfg.lists);
+  const notes = normaliseNotes(cfg.notes);
+  const familyJobs = normaliseJobs(cfg.family_jobs);
+  if (lists.length || notes || familyJobs) screens.push('lists');
   const mealSlots = normaliseMealSlots(cfg.meal_slots);
   const mealFavourites = normaliseFavourites(cfg.meal_favourites);
   if (cfg.shopping_list != null && !/^todo\.[a-z0-9_]+$/.test(String(cfg.shopping_list))) {
@@ -233,6 +238,9 @@ export function normaliseConfig(raw) {
     mealSlots,
     mealFavourites,
     shoppingList: cfg.shopping_list || null,
+    lists,
+    notes,
+    familyJobs,
     theme,
     nightTheme,
     nightStart: cfg.night_start ?? null,
