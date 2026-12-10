@@ -218,6 +218,16 @@ lists:
     icon: mdi:bag-suitcase-outline
 ```
 
+**Family vote.** `vote: todo.family_vote` adds a Family vote tab to Lists.
+Ask a question with two to six choices; each person taps their name, then
+their choice, and their avatar lands on it. Tapping another choice moves the
+vote, tapping the same one takes it back, and the leader is shaded. Starting
+a new vote or ending one asks for the parent PIN when one is set. The vote
+lives in an ordinary to-do list (the question is the item starting with
+`Q:`, the voters ride in each choice's description), so it shows on every
+tablet and can be started from a phone. Use a Local To-do list: it needs to
+support descriptions.
+
 ### House
 
 With `buttons` set, a House screen shows who is home and large buttons for
@@ -413,6 +423,7 @@ people:
 | `taskmate_chores` | — | TaskMate's chores sensor: completed-today rows, approval state, chore icons, stars and which chores need a note, photo or count |
 | `taskmate_activity` | `sensor.taskmate_activity` | TaskMate's activity sensor, for the week dots. Found automatically when `taskmate_chores` is set |
 | `sound` | `false` | A short sound on each tick and when a column is all done. Also a per-device setting |
+| `vote` | — | A to-do list for the family vote on Lists. A `todo.*` entity or `{ entity, name }` |
 | `wallpaper` | — | A picture URL, gradient, `image.*`/`camera.*` entity or `media-source://` picture behind the board. See Wallpaper and photo frame |
 | `ambient` | — | Photo frame after a quiet spell: `after`, `photos`, `interval`, `dim_start`, `dim_end`, `dim` |
 | `taskmate_bounties` | `sensor.taskmate_bounties` | TaskMate's bounty sensor, for Up for grabs on Tasks. Found automatically when `taskmate_chores` is set |
