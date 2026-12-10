@@ -14,6 +14,7 @@ export class FamilyHubSettingsScreen extends LitElement {
     settings: { attribute: false },
     config: { attribute: false },
     lang: { attribute: false },
+    hasPin: { attribute: false },
   };
 
   static styles = [
@@ -48,6 +49,10 @@ export class FamilyHubSettingsScreen extends LitElement {
 
   _set(key, value) {
     this.dispatchEvent(new CustomEvent('settings-change', { detail: { key, value }, bubbles: true, composed: true }));
+  }
+
+  _pin(action) {
+    this.dispatchEvent(new CustomEvent('pin-action', { detail: { action }, bubbles: true, composed: true }));
   }
 
   _seg(key, options, current) {
@@ -119,6 +124,14 @@ export class FamilyHubSettingsScreen extends LitElement {
         ${this._seg('sound', [[false, t(lang, 'off')], [true, t(lang, 'on')]], Boolean(s.sound))}
         <div class="hint">${t(lang, 'device_note')}</div>
         <button class="reset" @click=${() => { for (const k of OVERRIDABLE) this._set(k, null); }}>${t(lang, 'reset_defaults')}</button>
+      </div>
+      <div class="set">
+        <h3>${t(lang, 'parent_pin')}</h3>
+        <div class="seg">
+          <button class="on" data-pin="set" @click=${() => this._pin('set')}>${this.hasPin ? t(lang, 'pin_change') : t(lang, 'pin_set')}</button>
+          ${this.hasPin ? html`<button data-pin="remove" @click=${() => this._pin('remove')}>${t(lang, 'pin_remove')}</button>` : ''}
+        </div>
+        <div class="hint">${t(lang, 'pin_explain')}</div>
       </div>
     </div>`;
   }
