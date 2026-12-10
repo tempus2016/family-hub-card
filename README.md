@@ -81,6 +81,31 @@ event_icons:
   band: mdi:trumpet
 ```
 
+**Adding and changing events.** The + button takes one typed line, such as
+"Dentist Friday 9:30 for Ana at Inverness", and shows what it understood
+before adding it to that person's calendar. It reads today, tomorrow,
+weekdays, dates like `24/12` or `3 Jan`, times like `4pm` or `17:30-19:00`,
+"for <name>" and "at <place>", in English, Portuguese and German, all on the
+tablet. A plain `5` or `5:30` means the afternoon. "Edit details" opens the
+full form instead. Tap an event, then Edit or Delete, to change its title,
+date (to move it), times, place, driver or notes, or to remove it. Both
+buttons appear only when the calendar supports them (Local Calendar,
+CalDAV and Google do; TaskMate's calendars do not). A repeating event
+changes for that day only.
+
+**Leave by and drivers.** With `leave_by` set, an event with a place shows
+when to leave and who is driving. Tap "No driver yet" to pick one. The
+driver is saved in the event's description as a `Driver: Name` line, so
+other calendar apps show it too.
+
+```yaml
+leave_by:
+  default: 15
+  places:
+    Astro pitch: 20
+    Leisure centre: sensor.waze_leisure_centre
+```
+
 ![Week view](images/week-tablet.png)
 
 ![Month view in dark mode](images/month-dark-tablet.png)
@@ -210,6 +235,7 @@ people:
 | `meals_calendar` | — | A calendar whose events show as a meal pill at the top of each day |
 | `day_badges` | — | Entities shown as chips under a day's heading. A calendar shows each event on the days it covers; any other entity shows on the date its state names |
 | `countdowns` | — | Days to go: `name` + `date` (`2026-12-25`, or `12-25` for every year), an entity whose state is a date, or a calendar (its next two events). Up to four show |
+| `leave_by` | — | Travel minutes for events with a place: a number, or `default` plus `places` (each place maps to minutes or a travel-time `sensor.*`, matched when the event's location contains it) |
 | `event_icons` | `true` | Icons from words in event titles. `false` turns them off; a map of `word: icon` adds your own |
 | `people[].points` | — | A points sensor, shown as a balance beside the person, with their streak when TaskMate reports one |
 | `people[].person` | — | A `person.*` entity whose photo becomes the avatar |

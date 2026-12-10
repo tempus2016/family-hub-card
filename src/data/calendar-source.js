@@ -33,6 +33,10 @@ export function normaliseEvent(raw, personId, tz, calendar = personId) {
     allDay,
     location: raw.location || '',
     description: raw.description || '',
+    // What editing needs: the event's uid and, for one occurrence of a
+    // series, its recurrence id.
+    uid: raw.uid || null,
+    recurrenceId: raw.recurrence_id || null,
   };
 }
 

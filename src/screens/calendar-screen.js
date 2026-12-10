@@ -10,6 +10,8 @@ import { localIso } from '../data/forecast.js';
 import { badgesOn } from '../data/badges.js';
 import { findClashes } from '../data/clashes.js';
 import { iconFor, isBirthday } from '../data/event-icons.js';
+import { travelMinutes, leaveTime, driverOf, withoutDriver } from '../data/leave-by.js';
+import { canUpdate, canDelete } from '../add/event-edit.js';
 
 /** Home Assistant weather conditions to icons, shared with the header. */
 const WX = {
@@ -52,6 +54,7 @@ export class FamilyHubCalendarScreen extends LitElement {
     badges: { attribute: false },
     eventIcons: { attribute: false },
     countdowns: { attribute: false },
+    leaveBy: { attribute: false },
     _expanded: { state: true },
   };
 
@@ -145,6 +148,15 @@ export class FamilyHubCalendarScreen extends LitElement {
       .agenda .row .nm { font-weight: 500; min-width: 0; }
       .agenda .row .loc { color: var(--fh-text-2); font-size: 13px; }
       .agenda .row ha-icon { --mdc-icon-size: 18px; color: var(--pc); }
+      .lv { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: 12.5px; }
+      .lv .go { background: var(--pc); color: #fff; border-radius: var(--fh-round, 999px); padding: 2px 9px; font-weight: 600; }
+      .lv .mins { color: var(--fh-text-2); }
+      .lv .drv { display: inline-flex; align-items: center; gap: 4px; border: none; font: inherit; font-size: 12.5px; background: var(--fh-page); color: var(--fh-text); border-radius: var(--fh-round, 999px); padding: 2px 9px; cursor: pointer; }
+      .lv .drv.none { color: var(--fh-text-2); border: 1px dashed var(--fh-line); background: none; }
+      .lv .drv ha-icon { --mdc-icon-size: 14px; }
+      .edits { display: flex; gap: 8px; margin-top: 8px; }
+      .edits button { border: none; font: inherit; font-size: 13px; font-weight: 600; background: var(--fh-page); color: var(--fh-text); border-radius: var(--fh-round, 999px); padding: 6px 14px; cursor: pointer; min-height: 32px; }
+      .edits button.del { color: var(--fh-today); }
       .now { height: 2px; background: var(--fh-now); margin: 4px 0 12px; position: relative; }
       .now::before { content: ''; position: absolute; left: -4px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--fh-now); }
     `,
@@ -306,9 +318,34 @@ export class FamilyHubCalendarScreen extends LitElement {
   }
 
   _detail(event) {
+    const desc = withoutDriver(event.description);
+    const edit = canUpdate(this.hass, event);
+    const del = canDelete(this.hass, event);
     return html`<div class="detail">
       <b>${this._range(event)}</b>${event.location ? html` · ${event.location}` : nothing}
-      ${event.description ? html`<div>${event.description}</div>` : nothing}
+      ${desc ? html`<div>${desc}</div>` : nothing}
+      ${edit || del ? html`<div class="edits">
+        ${edit ? html`<button @click=${() => this._edit(event)}>${t(this.lang, 'edit')}</button>` : nothing}
+        ${del ? html`<button class="del" @click=${() => this._edit(event, 'delete')}>${t(this.lang, 'delete')}</button>` : nothing}
+      </div>` : nothing}
+    </div>`;
+  }
+
+  _edit(event, action = 'edit') {
+    this.dispatchEvent(new CustomEvent('edit-event', { detail: { event, action }, bubbles: true, composed: true }));
+  }
+
+  /** "Leave by 17:10 · 20 min" and who is driving, for events with a place. */
+  _leave(event) {
+    const mins = travelMinutes(event, this.leaveBy, this.hass);
+    if (mins == null || event.end < this.now) return nothing;
+    const driver = driverOf(event.description);
+    const claim = canUpdate(this.hass, event);
+    return html`<div class="lv">
+      <span class="go">${t(this.lang, 'leave_by', { time: this._fmt(leaveTime(event, mins)) })}</span>
+      ${mins ? html`<span class="mins">${t(this.lang, 'min_drive', { n: mins })}</span>` : nothing}
+      ${driver || claim ? html`<button class="drv ${driver ? '' : 'none'}" ?disabled=${!claim}
+        @click=${() => claim && this._edit(event)}><ha-icon icon="mdi:car"></ha-icon>${driver || t(this.lang, 'no_driver')}</button>` : nothing}
     </div>`;
   }
 
@@ -323,6 +360,7 @@ export class FamilyHubCalendarScreen extends LitElement {
       <div class="t">${chore ? renderTick(this.ticks, person, chore, { inline: true }) : this._icon(event)}<span class="name">${event.summary}</span>${chore ? renderBadge(this.lang, chore, { inline: true }) : nothing}</div>
       ${showWhen ? nothing : html`<div class="w">${this._range(event, day)}${event.location ? ` · ${event.location}` : ''}</div>`}
       ${this._avatars(people)}
+      ${chore ? nothing : this._leave(event)}
       ${open ? this._detail(event) : nothing}
     </div>`;
   }

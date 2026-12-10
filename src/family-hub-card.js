@@ -574,7 +574,7 @@ class FamilyHubCard extends LitElement {
       case 'today':
         return html`<family-hub-today-screen
           .model=${model} .now=${now} .tz=${tz} .lang=${lang} .locale=${locale} .scheme=${scheme}
-          .countdowns=${this._countdowns(now)}
+          .countdowns=${this._countdowns(now)} .leaveBy=${this._config.leaveBy} .hass=${this._hass}
           @open-screen=${(e) => this._setScreen(e.detail.screen)}
         ></family-hub-today-screen>`;
       case 'tasks':
@@ -603,7 +603,8 @@ class FamilyHubCard extends LitElement {
           .monthShift=${this._monthShift} .weekStart=${this._config.weekStart}
           .inlineChores=${this._config.inlineChores}
           .forecast=${this._forecast} .hass=${this._hass} .badges=${this._config.dayBadges}
-          .eventIcons=${this._config.eventIcons} .countdowns=${this._countdowns(now)}
+          .eventIcons=${this._config.eventIcons} .countdowns=${this._countdowns(now)} .leaveBy=${this._config.leaveBy}
+          @edit-event=${(e) => this.renderRoot.querySelector('family-hub-add-dialog')?.edit(e.detail.event, e.detail.action)}
           @page=${(e) => this._page(e.detail.direction)}
           .confirmWindow=${this._config.confirmWindow} .readOnly=${!this._isToday}
           @chore-tap=${(e) => this._onChoreTap(e)}

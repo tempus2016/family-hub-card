@@ -325,3 +325,37 @@ describe('calendar: extras', () => {
     expect(got).toEqual([1, -1]);
   });
 });
+
+describe('calendar: leave by and editing', () => {
+  const hass = { states: { 'calendar.home': { attributes: { supported_features: 7 } } } };
+  const trip = ev('t1', 'Football', '2026-10-18T16:30:00Z', '2026-10-18T17:30:00Z', { location: 'Astro pitch', calendar: 'calendar.home', uid: 'u1', description: 'Driver: Ana' });
+  const m = { ...model, people: [{ ...ana, events: [trip] }] };
+
+  it('shows when to leave and who is driving', async () => {
+    const el = await mount('family-hub-calendar-screen', { model: m, mode: 'day', startOffset: 0, offsetDays: 0, hass, leaveBy: { default: 20, places: [] } });
+    const lv = $(el, '.lv');
+    expect(lv.textContent).toContain('Leave by 17:10');
+    expect(lv.textContent).toContain('20 min');
+    expect(lv.querySelector('.drv').textContent).toContain('Ana');
+  });
+
+  it('offers edit and delete in the detail when the calendar allows it', async () => {
+    const el = await mount('family-hub-calendar-screen', { model: m, mode: 'day', startOffset: 0, offsetDays: 0, hass });
+    $(el, '.card').click();
+    await el.updateComplete;
+    const got = [];
+    el.addEventListener('edit-event', (e) => got.push(e.detail.action));
+    const [edit, del] = $$(el, '.edits button');
+    expect($(el, '.detail').textContent).not.toContain('Driver:');
+    edit.click();
+    del.click();
+    expect(got).toEqual(['edit', 'delete']);
+  });
+
+  it('offers nothing on a calendar that cannot change events', async () => {
+    const el = await mount('family-hub-calendar-screen', { model: m, mode: 'day', startOffset: 0, offsetDays: 0, hass: { states: {} } });
+    $(el, '.card').click();
+    await el.updateComplete;
+    expect($(el, '.edits')).toBeNull();
+  });
+});
