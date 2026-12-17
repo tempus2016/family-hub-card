@@ -1,6 +1,7 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { shared, personStyle } from '../styles/theme.js';
 import { photoUrl } from '../data/photos.js';
+import { shuffled } from '../data/ambient.js';
 import { formatTime, formatDate } from '../format.js';
 import { t } from '../i18n.js';
 
@@ -24,6 +25,8 @@ export class FamilyHubAmbient extends LitElement {
     weather: { attribute: false },
     dimmed: { attribute: false },
     dim: { attribute: false },
+    shuffle: { attribute: false },
+    fit: { attribute: false },
     _layers: { state: true },
     _front: { state: true },
   };
@@ -34,6 +37,11 @@ export class FamilyHubAmbient extends LitElement {
       :host { position: fixed; inset: 0; z-index: 20; display: block; background: #0c0c0e; color: #fff; font-family: var(--fh-sans); cursor: pointer; }
       .ph { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity 2s ease; }
       .ph.on { opacity: 1; }
+      .ph.fit-contain { background-size: contain; background-repeat: no-repeat; }
+      .ph.fit-filled { overflow: hidden; }
+      .ph .fill, .ph .whole { position: absolute; inset: 0; background-position: center; }
+      .ph .fill { background-size: cover; filter: blur(36px) brightness(.6); transform: scale(1.1); }
+      .ph .whole { background-size: contain; background-repeat: no-repeat; }
       .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.45) 0%, rgba(0,0,0,0) 32%, rgba(0,0,0,0) 50%, rgba(0,0,0,.6) 100%); }
       .nophoto { position: absolute; inset: 0; background: radial-gradient(ellipse at 30% 20%, #2b3a55, #0c0c0e 70%); }
       .top { position: absolute; left: 40px; top: 32px; text-shadow: 0 2px 12px rgba(0,0,0,.5); }
@@ -58,7 +66,9 @@ export class FamilyHubAmbient extends LitElement {
     super();
     this._layers = [null, null];
     this._front = 0;
-    this._i = -1;
+    this._pos = -1;
+    this._order = null;
+    this._orderFor = null;
   }
 
   connectedCallback() {
@@ -82,14 +92,13 @@ export class FamilyHubAmbient extends LitElement {
 
   updated(changed) {
     // The list arrives after the frame opens when it comes from a media folder.
-    if (changed.has('items') && this.items?.length && this._i < 0) this._advance();
+    if (changed.has('items') && this.items?.length && this._pos < 0) this._advance();
   }
 
   async _advance() {
     const items = this.items || [];
     if (!items.length) return;
-    this._i = (this._i + 1) % items.length;
-    const url = await photoUrl(this.hass, items[this._i]);
+    const url = await photoUrl(this.hass, items[this._next(items)]);
     if (!url) return;
     const ok = await new Promise((resolve) => {
       if (typeof Image === 'undefined') { resolve(true); return; }
@@ -108,13 +117,48 @@ export class FamilyHubAmbient extends LitElement {
     requestAnimationFrame(() => { this._front = back; });
   }
 
+  /** The index of the next photo: folder order, or a shuffled round with no repeats. */
+  _next(items) {
+    const n = items.length;
+    if (!this.shuffle) {
+      this._pos = (this._pos + 1) % n;
+      return this._pos;
+    }
+    if (this._orderFor !== items) {
+      this._orderFor = items;
+      this._order = shuffled([...Array(n).keys()]);
+      this._pos = -1;
+    }
+    this._pos += 1;
+    if (this._pos >= n) {
+      const last = this._order[n - 1];
+      this._order = shuffled([...Array(n).keys()]);
+      if (n > 1 && this._order[0] === last) {
+        const j = 1 + Math.floor(Math.random() * (n - 1));
+        [this._order[0], this._order[j]] = [this._order[j], this._order[0]];
+      }
+      this._pos = 0;
+    }
+    return this._order[this._pos];
+  }
+
+  _photo(u, on) {
+    const bg = `background-image:url('${u.replace(/'/g, '%27')}')`;
+    const cls = `ph ${on ? 'on' : ''}`;
+    if (this.fit === 'filled') {
+      return html`<div class="${cls} fit-filled"><div class="fill" style="${bg}"></div><div class="whole" style="${bg}"></div></div>`;
+    }
+    if (this.fit === 'contain') return html`<div class="${cls} fit-contain" style="${bg}"></div>`;
+    return html`<div class="${cls}" style="${bg}"></div>`;
+  }
+
   render() {
     const now = this.now || new Date();
     const tz = this.tz || 'UTC';
     const d = this.digest || {};
     const any = this._layers.some(Boolean);
     return html`
-      ${any ? this._layers.map((u, i) => (u ? html`<div class="ph ${i === this._front ? 'on' : ''}" style="background-image:url('${u.replace(/'/g, '%27')}')"></div>` : nothing)) : html`<div class="nophoto"></div>`}
+      ${any ? this._layers.map((u, i) => (u ? this._photo(u, i === this._front) : nothing)) : html`<div class="nophoto"></div>`}
       <div class="shade"></div>
       <div class="top">
         <div class="clock">${formatTime(now, this.locale, tz)}</div>
