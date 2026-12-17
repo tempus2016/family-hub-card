@@ -376,6 +376,8 @@ ambient:
   after: 300                                     # seconds without a touch (30 or more)
   photos: media-source://media_source/local/family   # a Media folder, a URL, an image.* entity, or a list of them
   interval: 30                                   # seconds per photo
+  shuffle: true                                  # a fresh random order each time, no repeats until all have shown
+  fit: filled                                    # cover (fill the screen, may crop), contain or filled
   dim_start: "22:00"
   dim_end: "06:30"
   dim: 0.25                                      # brightness while dimmed, 0 to 1
@@ -383,7 +385,9 @@ ambient:
 
 `ambient: true` uses the defaults with no photos (a dark backdrop). A Media
 folder is listed once every half hour (its top level only), and each picture's
-signed address is fetched just before it shows.
+signed address is fetched just before it shows. `fit: filled` shows the whole
+photo over a blurred, darkened copy of itself, so portrait photos on a
+landscape tablet are never cropped and never get plain bars.
 
 ### Styling
 
@@ -488,7 +492,7 @@ people:
 | `my_view` | `true` | Put the signed-in person first when a person's `user:` matches the Home Assistant login |
 | `vote` | — | A to-do list for the family vote on Lists. A `todo.*` entity or `{ entity, name }` |
 | `wallpaper` | — | A picture URL, gradient, `image.*`/`camera.*` entity or `media-source://` picture behind the board. See Wallpaper and photo frame |
-| `ambient` | — | Photo frame after a quiet spell: `after`, `photos`, `interval`, `dim_start`, `dim_end`, `dim` |
+| `ambient` | — | Photo frame after a quiet spell: `after`, `photos`, `interval`, `shuffle`, `fit`, `dim_start`, `dim_end`, `dim` |
 | `taskmate_bounties` | `sensor.taskmate_bounties` | TaskMate's bounty sensor, for Up for grabs on Tasks. Found automatically when `taskmate_chores` is set |
 | `rotations` | — | Jobs that pass round the family: `name`, `people`, `every` (day or week), `start`, `icon`. See Tasks |
 | `taskmate_approvals` | `sensor.taskmate_pending_approvals` | TaskMate's pending approvals sensor, for the waiting pile on Tasks. Found automatically when `taskmate_chores` is set |

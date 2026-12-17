@@ -822,6 +822,7 @@ class FamilyHubCard extends LitElement {
           .hass=${this._hass} .items=${this._photos || []} .interval=${this._config.ambient.interval}
           .digest=${ambientDigest(full, now, tz)} .now=${now} .tz=${tz} .locale=${locale} .lang=${lang} .scheme=${scheme}
           .weather=${this._weather()} .dimmed=${isDimmed(this._config.ambient, now, tz)} .dim=${this._config.ambient.dim}
+          .shuffle=${this._config.ambient.shuffle} .fit=${this._config.ambient.fit}
           @wake=${() => this._wake()}
         ></family-hub-ambient>` : nothing}
         <family-hub-pin-pad .lang=${lang}

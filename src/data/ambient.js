@@ -9,11 +9,12 @@ import { todayDigest } from './today.js';
  */
 
 const CLOCK = /^([01]?\d|2[0-3]):[0-5]\d$/;
+const FITS = ['cover', 'contain', 'filled'];
 
 export function normaliseAmbient(value) {
   if (value == null || value === false) return null;
   const v = value === true ? {} : value;
-  if (typeof v !== 'object' || Array.isArray(v)) throw new Error('family-hub-card: `ambient` must be true or a mapping (after, photos, interval, dim_start, dim_end, dim)');
+  if (typeof v !== 'object' || Array.isArray(v)) throw new Error('family-hub-card: `ambient` must be true or a mapping (after, photos, interval, dim_start, dim_end, dim, shuffle, fit)');
   const after = Number(v.after ?? 300);
   if (!Number.isFinite(after) || after < 30) throw new Error('family-hub-card: `ambient.after` must be a number of seconds, 30 or more');
   const interval = Number(v.interval ?? 30);
@@ -24,8 +25,22 @@ export function normaliseAmbient(value) {
   if ((v.dim_start == null) !== (v.dim_end == null)) throw new Error('family-hub-card: `ambient` needs both `dim_start` and `dim_end`, or neither');
   const dim = Number(v.dim ?? 0.25);
   if (!Number.isFinite(dim) || dim < 0 || dim > 1) throw new Error('family-hub-card: `ambient.dim` must be a brightness from 0 to 1');
+  const shuffle = v.shuffle ?? false;
+  if (typeof shuffle !== 'boolean') throw new Error('family-hub-card: `ambient.shuffle` must be true or false');
+  const fit = v.fit ?? 'cover';
+  if (!FITS.includes(fit)) throw new Error(`family-hub-card: \`ambient.fit\` must be one of ${FITS.join(', ')}`);
   const photos = v.photos == null ? [] : Array.isArray(v.photos) ? v.photos.map(String) : [String(v.photos)];
-  return { after, interval, photos, dimStart: v.dim_start ?? null, dimEnd: v.dim_end ?? null, dim };
+  return { after, interval, photos, dimStart: v.dim_start ?? null, dimEnd: v.dim_end ?? null, dim, shuffle, fit };
+}
+
+/** A shuffled copy (Fisher-Yates); the input is left alone. */
+export function shuffled(items, random = Math.random) {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
 /** `wallpaper`: a picture URL, a CSS gradient, an image or camera entity, or a media-source item. */

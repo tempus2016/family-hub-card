@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi } from 'vitest';
-import { normaliseAmbient, normaliseWallpaper, sourceKind, isDimmed, ambientDigest } from '../src/data/ambient.js';
+import { normaliseAmbient, normaliseWallpaper, sourceKind, isDimmed, ambientDigest, shuffled } from '../src/data/ambient.js';
 import { listPhotos, photoUrl } from '../src/data/photos.js';
 import '../src/family-hub-card.js';
 
@@ -8,7 +8,7 @@ const TZ = 'Europe/London';
 
 describe('ambient config', () => {
   it('has sensible defaults and names bad keys', () => {
-    expect(normaliseAmbient(true)).toEqual({ after: 300, interval: 30, photos: [], dimStart: null, dimEnd: null, dim: 0.25 });
+    expect(normaliseAmbient(true)).toEqual({ after: 300, interval: 30, photos: [], dimStart: null, dimEnd: null, dim: 0.25, shuffle: false, fit: 'cover' });
     expect(normaliseAmbient(undefined)).toBeNull();
     expect(normaliseAmbient({ photos: '/local/a.jpg', after: 60 }).photos).toEqual(['/local/a.jpg']);
     expect(() => normaliseAmbient('yes')).toThrow(/`ambient`/);
@@ -19,6 +19,134 @@ describe('ambient config', () => {
     expect(() => normaliseAmbient({ dim: 2 })).toThrow(/ambient.dim/);
     expect(() => normaliseWallpaper(5)).toThrow(/wallpaper/);
     expect(normaliseWallpaper(' /local/w.jpg ')).toBe('/local/w.jpg');
+  });
+
+  it('takes shuffle and fit, and names bad values', () => {
+    expect(normaliseAmbient({ shuffle: true, fit: 'filled' })).toMatchObject({ shuffle: true, fit: 'filled' });
+    expect(normaliseAmbient({ shuffle: false, fit: 'contain' })).toMatchObject({ shuffle: false, fit: 'contain' });
+    expect(normaliseAmbient({ fit: 'cover' }).fit).toBe('cover');
+    expect(() => normaliseAmbient({ shuffle: 'yes' })).toThrow(/ambient\.shuffle/);
+    expect(() => normaliseAmbient({ shuffle: 1 })).toThrow(/ambient\.shuffle/);
+    expect(() => normaliseAmbient({ fit: 'stretch' })).toThrow(/ambient\.fit.*cover, contain, filled/);
+    expect(() => normaliseAmbient('yes')).toThrow(/shuffle, fit/);
+  });
+});
+
+describe('shuffled', () => {
+  const list = ['a', 'b', 'c', 'd', 'e'];
+
+  it('returns a permutation and leaves its input alone', () => {
+    const copy = [...list];
+    const out = shuffled(list);
+    expect(out).not.toBe(list);
+    expect(list).toEqual(copy);
+    expect(out).toHaveLength(list.length);
+    expect([...out].sort()).toEqual(copy);
+  });
+
+  it('is deterministic with a fixed random', () => {
+    const seeded = () => { let x = 7; return () => { x = (x * 9301 + 49297) % 233280; return x / 233280; }; };
+    const a = shuffled(list, seeded());
+    expect(shuffled(list, seeded())).toEqual(a);
+    expect(a).not.toEqual(list);
+    expect(shuffled([], seeded())).toEqual([]);
+  });
+});
+
+describe('photo frame', () => {
+  const items = ['/local/p1.jpg', '/local/p2.jpg', '/local/p3.jpg', '/local/p4.jpg', '/local/p5.jpg', '/local/p6.jpg'].map((url) => ({ url }));
+  class FakeImage { set src(v) { this._src = v; queueMicrotask(() => this.onload?.()); } get src() { return this._src; } }
+
+  const run = async (props, shows) => {
+    vi.useFakeTimers();
+    vi.stubGlobal('Image', FakeImage);
+    const el = document.createElement('family-hub-ambient');
+    Object.assign(el, { interval: 5, ...props });
+    const seen = [];
+    const front = () => el._layers[el._front];
+    try {
+      document.body.appendChild(el);
+      await vi.advanceTimersByTimeAsync(50);
+      seen.push(front());
+      for (let n = 1; n < shows; n++) {
+        await vi.advanceTimersByTimeAsync(5000);
+        seen.push(front());
+      }
+      return { el, seen };
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  };
+
+  it('keeps folder order without shuffle', async () => {
+    const { el, seen } = await run({ items }, 8);
+    expect(seen).toEqual([...items, ...items].slice(0, 8).map((i) => i.url));
+    el.remove();
+  });
+
+  it('shows every photo once before any repeats when shuffled', async () => {
+    const { el, seen } = await run({ items, shuffle: true }, items.length * 3);
+    const urls = items.map((i) => i.url).sort();
+    for (let r = 0; r < 3; r++) expect(seen.slice(r * 6, r * 6 + 6).sort()).toEqual(urls);
+    for (let n = 1; n < seen.length; n++) expect(seen[n]).not.toBe(seen[n - 1]);
+    el.remove();
+  });
+
+  it('starts at a different place each time it opens', async () => {
+    const starts = new Set();
+    for (let n = 0; n < 12; n++) {
+      const { el, seen } = await run({ items, shuffle: true }, 1);
+      starts.add(seen[0]);
+      el.remove();
+    }
+    expect(starts.size).toBeGreaterThan(1);
+  });
+
+  it('picks up a list that arrives after it opens', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('Image', FakeImage);
+    try {
+      const el = document.createElement('family-hub-ambient');
+      Object.assign(el, { interval: 5, items: [], shuffle: true });
+      document.body.appendChild(el);
+      await vi.advanceTimersByTimeAsync(50);
+      el.items = items;
+      await vi.advanceTimersByTimeAsync(50);
+      expect(items.map((i) => i.url)).toContain(el._layers[el._front]);
+      el.remove();
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('renders the blurred fill and the whole photo for fit: filled', async () => {
+    const { el } = await run({ items: [{ url: "/local/o'k.jpg" }], fit: 'filled' }, 1);
+    await el.updateComplete;
+    const ph = el.shadowRoot.querySelector('.ph.on');
+    expect(ph.classList.contains('fit-filled')).toBe(true);
+    const back = ph.querySelector('.fill');
+    const fore = ph.querySelector('.whole');
+    expect(back.getAttribute('style')).toContain("url('/local/o%27k.jpg')");
+    expect(fore.getAttribute('style')).toContain("url('/local/o%27k.jpg')");
+    el.remove();
+  });
+
+  it('uses contain for fit: contain and keeps the single layer for cover', async () => {
+    let { el } = await run({ items: [{ url: '/local/a.jpg' }], fit: 'contain' }, 1);
+    await el.updateComplete;
+    let ph = el.shadowRoot.querySelector('.ph.on');
+    expect(ph.classList.contains('fit-contain')).toBe(true);
+    expect(ph.children).toHaveLength(0);
+    el.remove();
+    ({ el } = await run({ items: [{ url: '/local/a.jpg' }] }, 1));
+    await el.updateComplete;
+    ph = el.shadowRoot.querySelector('.ph.on');
+    expect(ph.className.trim().split(/\s+/)).toEqual(['ph', 'on']);
+    expect(ph.children).toHaveLength(0);
+    expect(ph.getAttribute('style')).toBe("background-image:url('/local/a.jpg')");
+    el.remove();
   });
 
   it('tells sources apart', () => {
