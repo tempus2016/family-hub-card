@@ -149,6 +149,160 @@ describe('photo frame', () => {
     el.remove();
   });
 
+  describe('swipes and skipping', () => {
+    const urls = items.map((i) => i.url);
+    const failing = new Set();
+    class FlakyImage { set src(v) { this._src = v; queueMicrotask(() => (failing.has(v) ? this.onerror?.() : this.onload?.())); } get src() { return this._src; } }
+    const ptr = (el, type, x, y = 200) => el.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, bubbles: true }));
+    const swipe = (el, from, to, y1 = 200, y2 = 200) => { ptr(el, 'pointerdown', from, y1); ptr(el, 'pointerup', to, y2); };
+    const left = (el) => swipe(el, 300, 100);
+    const right = (el) => swipe(el, 100, 300);
+
+    const open = async (props = {}) => {
+      vi.useFakeTimers();
+      vi.stubGlobal('Image', FlakyImage);
+      const el = document.createElement('family-hub-ambient');
+      Object.assign(el, { interval: 5, items, ...props });
+      document.body.appendChild(el);
+      await vi.advanceTimersByTimeAsync(50);
+      return el;
+    };
+    const front = (el) => el._layers[el._front];
+    const close = (el) => { el.remove(); failing.clear(); vi.useRealTimers(); vi.unstubAllGlobals(); };
+
+    it('swipes left to the next photo and right to the previous, wrapping at the start', async () => {
+      const el = await open();
+      try {
+        expect(front(el)).toBe(urls[0]);
+        left(el);
+        await vi.advanceTimersByTimeAsync(50);
+        expect(front(el)).toBe(urls[1]);
+        right(el);
+        await vi.advanceTimersByTimeAsync(50);
+        expect(front(el)).toBe(urls[0]);
+        right(el);
+        await vi.advanceTimersByTimeAsync(50);
+        expect(front(el)).toBe(urls[5]);
+      } finally { close(el); }
+    });
+
+    it('steps back and forward through the shuffled order', async () => {
+      const el = await open({ shuffle: true });
+      try {
+        const seen = [front(el)];
+        for (let n = 0; n < 2; n++) { await vi.advanceTimersByTimeAsync(5000); seen.push(front(el)); }
+        right(el);
+        await vi.advanceTimersByTimeAsync(50);
+        expect(front(el)).toBe(seen[1]);
+        left(el);
+        await vi.advanceTimersByTimeAsync(50);
+        expect(front(el)).toBe(seen[2]);
+      } finally { close(el); }
+    });
+
+    it('wraps back from the first shuffled photo to the last of the round', async () => {
+      const el = await open({ shuffle: true });
+      try {
+        right(el);
+        await vi.advanceTimersByTimeAsync(50);
+        expect(front(el)).toBe(urls[el._order[items.length - 1]]);
+      } finally { close(el); }
+    });
+
+    it('restarts the timer after a swipe', async () => {
+      const el = await open();
+      try {
+        await vi.advanceTimersByTimeAsync(3950);
+        left(el);
+        await vi.advanceTimersByTimeAsync(4000);
+        expect(front(el)).toBe(urls[1]);
+        await vi.advanceTimersByTimeAsync(1050);
+        expect(front(el)).toBe(urls[2]);
+      } finally { close(el); }
+    });
+
+    it('does not wake on the click after a swipe, but a tap still wakes', async () => {
+      const el = await open();
+      const wake = vi.fn();
+      el.addEventListener('wake', wake);
+      try {
+        left(el);
+        el.click();
+        expect(wake).not.toHaveBeenCalled();
+        ptr(el, 'pointerdown', 200);
+        ptr(el, 'pointerup', 202);
+        el.click();
+        expect(wake).toHaveBeenCalledTimes(1);
+        left(el);
+        ptr(el, 'pointerdown', 200);
+        ptr(el, 'pointerup', 200);
+        el.click();
+        expect(wake).toHaveBeenCalledTimes(2);
+      } finally { close(el); }
+    });
+
+    it('ignores vertical and short moves', async () => {
+      const el = await open();
+      const wake = vi.fn();
+      el.addEventListener('wake', wake);
+      try {
+        swipe(el, 200, 140, 100, 400);
+        await vi.advanceTimersByTimeAsync(50);
+        expect(front(el)).toBe(urls[0]);
+        el.click();
+        expect(wake).toHaveBeenCalledTimes(1);
+        swipe(el, 200, 160);
+        await vi.advanceTimersByTimeAsync(50);
+        expect(front(el)).toBe(urls[0]);
+        el.click();
+        expect(wake).toHaveBeenCalledTimes(2);
+      } finally { close(el); }
+    });
+
+    it('skips a photo that will not load, on the timer and on a swipe back', async () => {
+      failing.add(urls[1]);
+      const el = await open();
+      try {
+        expect(front(el)).toBe(urls[0]);
+        await vi.advanceTimersByTimeAsync(5050);
+        expect(front(el)).toBe(urls[2]);
+        right(el);
+        await vi.advanceTimersByTimeAsync(50);
+        expect(front(el)).toBe(urls[0]);
+      } finally { close(el); }
+    });
+
+    it('skips a photo whose address cannot be resolved', async () => {
+      const el = await open({ items: [{ url: urls[0] }, { entity: 'image.gone' }, { url: urls[2] }], hass: { states: {} } });
+      try {
+        await vi.advanceTimersByTimeAsync(5050);
+        expect(front(el)).toBe(urls[2]);
+      } finally { close(el); }
+    });
+
+    it('gives up without looping when no photo loads', async () => {
+      urls.forEach((u) => failing.add(u));
+      const el = await open();
+      try {
+        await vi.advanceTimersByTimeAsync(5050);
+        left(el);
+        right(el);
+        await vi.advanceTimersByTimeAsync(50);
+        expect(el._layers).toEqual([null, null]);
+      } finally { close(el); }
+    });
+
+    it('does not paint an older navigation over a newer one', async () => {
+      const el = await open();
+      try {
+        left(el);
+        right(el);
+        await vi.advanceTimersByTimeAsync(50);
+        expect(front(el)).toBe(urls[0]);
+      } finally { close(el); }
+    });
+  });
+
   it('tells sources apart', () => {
     expect(['linear-gradient(#000, #fff)', 'image.garden', 'camera.porch', 'media-source://media_source/local/photos', '/local/a.jpg', 'https://x.test/a.jpg'].map(sourceKind))
       .toEqual(['gradient', 'entity', 'entity', 'media', 'url', 'url']);

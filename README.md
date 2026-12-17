@@ -365,9 +365,10 @@ entity, or a `media-source://` picture from your Media folder.
 
 `ambient` turns the tablet into a photo frame after a quiet spell: a slow
 cross-fading slideshow with the clock, the date and weather, what is on now,
-what is next, dinner, and how many chores each child has left. A tap anywhere
+what is next, dinner, and how many chores each child has left. Swipe left or
+right on the frame to go to the next or previous photo; a tap anywhere still
 brings the board back on its home screen (the tap never lands on a button
-underneath). A dim window lowers the frame's brightness overnight so a
+underneath). A photo that will not load is skipped. A dim window lowers the frame's brightness overnight so a
 hallway tablet does not light the house.
 
 ```yaml
@@ -492,7 +493,7 @@ people:
 | `my_view` | `true` | Put the signed-in person first when a person's `user:` matches the Home Assistant login |
 | `vote` | — | A to-do list for the family vote on Lists. A `todo.*` entity or `{ entity, name }` |
 | `wallpaper` | — | A picture URL, gradient, `image.*`/`camera.*` entity or `media-source://` picture behind the board. See Wallpaper and photo frame |
-| `ambient` | — | Photo frame after a quiet spell: `after`, `photos`, `interval`, `shuffle`, `fit`, `dim_start`, `dim_end`, `dim` |
+| `ambient` | — | Photo frame after a quiet spell: `after`, `photos`, `interval`, `shuffle`, `fit`, `dim_start`, `dim_end`, `dim`. Swipe for the next or previous photo, tap for the board |
 | `taskmate_bounties` | `sensor.taskmate_bounties` | TaskMate's bounty sensor, for Up for grabs on Tasks. Found automatically when `taskmate_chores` is set |
 | `rotations` | — | Jobs that pass round the family: `name`, `people`, `every` (day or week), `start`, `icon`. See Tasks |
 | `taskmate_approvals` | `sensor.taskmate_pending_approvals` | TaskMate's pending approvals sensor, for the waiting pile on Tasks. Found automatically when `taskmate_chores` is set |

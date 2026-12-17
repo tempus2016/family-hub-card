@@ -9,7 +9,8 @@ import { t } from '../i18n.js';
  * The photo frame. Two image layers cross-fade; the next photo is loaded
  * before it is shown, so a slow picture never flashes in half drawn. A tap
  * anywhere fires `wake` (on click, so the tap cannot land on the board
- * underneath).
+ * underneath). A horizontal swipe steps to the next or previous photo
+ * instead, and photos that will not load are skipped.
  */
 export class FamilyHubAmbient extends LitElement {
   static properties = {
@@ -34,7 +35,7 @@ export class FamilyHubAmbient extends LitElement {
   static styles = [
     shared,
     css`
-      :host { position: fixed; inset: 0; z-index: 20; display: block; background: #0c0c0e; color: #fff; font-family: var(--fh-sans); cursor: pointer; }
+      :host { position: fixed; inset: 0; z-index: 20; display: block; background: #0c0c0e; color: #fff; font-family: var(--fh-sans); cursor: pointer; touch-action: none; }
       .ph { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity 2s ease; }
       .ph.on { opacity: 1; }
       .ph.fit-contain { background-size: contain; background-repeat: no-repeat; }
@@ -69,22 +70,61 @@ export class FamilyHubAmbient extends LitElement {
     this._pos = -1;
     this._order = null;
     this._orderFor = null;
+    this._seq = 0;
+    this._start = null;
+    this._swiped = false;
   }
 
   connectedCallback() {
     super.connectedCallback();
     this.addEventListener('click', this._wake);
+    this.addEventListener('pointerdown', this._down);
+    this.addEventListener('pointerup', this._up);
+    this.addEventListener('pointercancel', this._cancel);
     this._advance();
-    this._timer = setInterval(() => this._advance(), (Number(this.interval) || 30) * 1000);
+    this._restartTimer();
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
     this.removeEventListener('click', this._wake);
+    this.removeEventListener('pointerdown', this._down);
+    this.removeEventListener('pointerup', this._up);
+    this.removeEventListener('pointercancel', this._cancel);
     clearInterval(this._timer);
   }
 
+  _restartTimer() {
+    clearInterval(this._timer);
+    this._timer = setInterval(() => this._advance(), (Number(this.interval) || 30) * 1000);
+  }
+
+  _down = (e) => {
+    this._start = { x: e.clientX, y: e.clientY };
+    this._swiped = false;
+  };
+
+  _up = (e) => {
+    const start = this._start;
+    this._start = null;
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.abs(dx) < 50 || Math.abs(dx) <= Math.abs(dy)) return;
+    this._swiped = true;
+    this._advance(dx < 0 ? 1 : -1);
+    this._restartTimer();
+  };
+
+  _cancel = () => { this._start = null; };
+
   _wake = (e) => {
+    if (this._swiped) {
+      this._swiped = false;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     this.dispatchEvent(new CustomEvent('wake', { bubbles: true, composed: true }));
@@ -95,19 +135,20 @@ export class FamilyHubAmbient extends LitElement {
     if (changed.has('items') && this.items?.length && this._pos < 0) this._advance();
   }
 
-  async _advance() {
+  /** Show the next (dir 1) or previous (dir -1) photo that loads; a newer call wins. */
+  async _advance(dir = 1) {
     const items = this.items || [];
     if (!items.length) return;
-    const url = await photoUrl(this.hass, items[this._next(items)]);
-    if (!url) return;
-    const ok = await new Promise((resolve) => {
-      if (typeof Image === 'undefined') { resolve(true); return; }
-      const img = new Image();
-      img.onload = () => resolve(true);
-      img.onerror = () => resolve(false);
-      img.src = url;
-    });
-    if (!ok || !this.isConnected) return;
+    const seq = ++this._seq;
+    let url = null;
+    for (let tries = 0; tries < items.length && !url; tries++) {
+      const next = await photoUrl(this.hass, items[this._step(items, dir)]);
+      if (seq !== this._seq) return;
+      if (!next || !(await loads(next))) continue;
+      if (seq !== this._seq) return;
+      url = next;
+    }
+    if (!url || !this.isConnected) return;
     const back = 1 - this._front;
     const layers = [...this._layers];
     layers[back] = url;
@@ -117,17 +158,25 @@ export class FamilyHubAmbient extends LitElement {
     requestAnimationFrame(() => { this._front = back; });
   }
 
-  /** The index of the next photo: folder order, or a shuffled round with no repeats. */
-  _next(items) {
+  /**
+   * The index of the next (dir 1) or previous (dir -1) photo: folder order,
+   * or a shuffled round with no repeats. Stepping back walks the current
+   * round and wraps to its end.
+   */
+  _step(items, dir = 1) {
     const n = items.length;
     if (!this.shuffle) {
-      this._pos = (this._pos + 1) % n;
+      this._pos = (this._pos + dir + n) % n;
       return this._pos;
     }
     if (this._orderFor !== items) {
       this._orderFor = items;
       this._order = shuffled([...Array(n).keys()]);
       this._pos = -1;
+    }
+    if (dir < 0) {
+      this._pos = this._pos > 0 ? this._pos - 1 : n - 1;
+      return this._order[this._pos];
     }
     this._pos += 1;
     if (this._pos >= n) {
@@ -177,6 +226,17 @@ export class FamilyHubAmbient extends LitElement {
       <div class="dimmer" style="opacity:${this.dimmed ? 1 - (this.dim ?? 0.25) : 0}"></div>
     `;
   }
+}
+
+/** Whether a picture loads; true where there is no Image (tests without a DOM). */
+function loads(url) {
+  return new Promise((resolve) => {
+    if (typeof Image === 'undefined') { resolve(true); return; }
+    const img = new Image();
+    img.onload = () => resolve(true);
+    img.onerror = () => resolve(false);
+    img.src = url;
+  });
 }
 
 customElements.define('family-hub-ambient', FamilyHubAmbient);
