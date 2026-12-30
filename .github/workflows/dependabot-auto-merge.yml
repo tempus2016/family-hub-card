@@ -11,7 +11,11 @@ name: Dependabot auto-merge
 # publish the asset every install downloads. A bump to any of those waits for a person,
 # whatever its version step. dependabot.yml groups them separately so the rest still
 # merge on their own.
-on: pull_request_target
+#
+# Plain pull_request, not pull_request_target: GitHub blocks that trigger by default on
+# public repositories. Dependabot's runs honour the permissions block below, while a
+# fork's runs of this file only ever get a read-only token.
+on: pull_request
 
 permissions:
   contents: write
